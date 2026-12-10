@@ -1,0 +1,49 @@
+---
+inclusion: always
+---
+
+# Product
+
+## Overview
+
+A Flutter-based mobile todo application that lets users create, manage, and track personal tasks. The app targets Android and iOS, with secondary support for macOS, web, Windows, and Linux.
+
+## Core Features
+
+- Add up to 10 tasks per session
+- Mark tasks as complete or incomplete
+- Edit existing task titles
+- Delete tasks individually (swipe or button)
+- Timestamp on every task showing when it was created
+- Progress bar showing completed vs total tasks
+
+## GTD Lifecycle
+
+Every task follows the Getting Things Done (GTD) five-stage lifecycle. Each task displays its current stage as a tappable colored chip; tapping advances it to the next stage.
+
+| Stage | Color | Meaning |
+|---|---|---|
+| **Capture** | Blue-grey | Newly added, not yet processed |
+| **Clarify** | Orange | Being defined — what is it and what needs to happen? |
+| **Organize** | Blue | Assigned a place and priority |
+| **Reflect** | Purple | Reviewed and confirmed still relevant |
+| **Engage** | Green | Actively being worked on |
+
+Tasks start at Capture automatically. Engage is the final stage and cannot be advanced further.
+
+## Constraints
+
+- Maximum 10 tasks at any time — enforced in both UI (input disables) and logic
+- All data is in-memory; there is no persistence layer yet
+- No authentication, user accounts, or backend
+
+## Target Users
+
+Individual users who want a lightweight task tracker on their mobile device.
+
+## Future Considerations
+
+- Local persistence (e.g. shared_preferences or Hive)
+- Task categories or priorities
+- Due dates and reminders
+- Dark mode support
