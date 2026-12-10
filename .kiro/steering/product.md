@@ -10,7 +10,7 @@ A Flutter-based mobile todo application that lets users create, manage, and trac
 
 ## Core Features
 
-- Add up to 10 tasks per session
+- Two tabs: **Today** (up to 10 open tasks) and **Scheduled** (everything else)
 - Mark tasks as complete or incomplete
 - Edit existing task titles
 - Delete tasks individually (swipe or button)
@@ -33,7 +33,7 @@ Tasks start at Capture automatically. Engage is the final stage and cannot be ad
 
 ## Constraints
 
-- Maximum 10 tasks at any time — enforced in both UI (input disables) and logic
+- Today holds at most 10 open tasks. Completed tasks do not count, so finishing one frees a slot. New tasks go to Scheduled once Today is full, and a Scheduled task can be moved to Today only when a slot is free
 - All data is in-memory; there is no persistence layer yet
 - No authentication, user accounts, or backend
 

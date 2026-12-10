@@ -95,6 +95,15 @@ ThemeData buildAppTheme() {
       ),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.hairline),
+    tabBarTheme: const TabBarThemeData(
+      labelColor: AppColors.brand,
+      unselectedLabelColor: AppColors.inkMuted,
+      indicatorColor: AppColors.brand,
+      dividerColor: AppColors.hairline,
+      labelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      unselectedLabelStyle:
+          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.brand,
       linearTrackColor: AppColors.fill,
@@ -303,6 +312,10 @@ class Task {
   DateTime? targetAt;
   bool targetHasTime = false;
 
+  /// Which tab the task lives in. Today holds at most [maxTodayTasks] open
+  /// tasks; everything else waits in Scheduled.
+  bool inToday = true;
+
   /// e.g. "Today · 2:00 PM", "Tomorrow", "Fri, Jun 6". Empty when not set.
   String get targetLabel {
     final t = targetAt;
@@ -349,6 +362,7 @@ class Task {
         'quadrant': eisenhowerQuadrant?.name,
         'targetAt': targetAt?.toIso8601String(),
         'targetHasTime': targetHasTime,
+        'inToday': inToday,
         'createdAt': createdAt.toIso8601String(),
         'clarifyComments': clarifyComments.map((c) => c.toJson()).toList(),
         'organizeComments': organizeComments.map((c) => c.toJson()).toList(),
@@ -381,7 +395,8 @@ class Task {
           .where((q) => q.name == json['quadrant'])
           .firstOrNull
       ..targetAt = DateTime.tryParse((json['targetAt'] as String?) ?? '')
-      ..targetHasTime = json['targetHasTime'] == true;
+      ..targetHasTime = json['targetHasTime'] == true
+      ..inToday = json['inToday'] != false;
 
     task.clarifyComments.addAll(comments(json['clarifyComments']));
     task.organizeComments.addAll(comments(json['organizeComments']));
@@ -1451,6 +1466,9 @@ class _SettingsPageState extends State<SettingsPage> {
 // Todo page
 // ---------------------------------------------------------------------------
 
+/// How many open (not completed) tasks Today can hold.
+const int maxTodayTasks = 10;
+
 class TodoPage extends StatefulWidget {
   const TodoPage({super.key});
 
@@ -1461,7 +1479,6 @@ class TodoPage extends StatefulWidget {
 class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   final List<Task> _tasks = [];
   bool _loaded = false;
-  final int _maxTasks = 10;
   final TextEditingController _controller = TextEditingController();
   final Set<Task> _expanded = {};
 
@@ -1510,22 +1527,49 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     });
   }
 
+  List<Task> get _todayTasks => _tasks.where((t) => t.inToday).toList();
+  List<Task> get _scheduledTasks => _tasks.where((t) => !t.inToday).toList();
+
+  /// Completed tasks do not take a slot, so finishing one frees it.
+  int get _openTodayCount =>
+      _tasks.where((t) => t.inToday && !t.isDone).length;
+  bool get _hasTodaySlot => _openTodayCount < maxTodayTasks;
+
+  void _notify(String message) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _addTask() {
     final title = _controller.text.trim();
     if (title.isEmpty || !_loaded) return;
-    if (_tasks.length >= _maxTasks) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can only add up to 10 tasks.')),
-      );
-      return;
-    }
+    final toToday = _hasTodaySlot;
     setState(() {
-      _tasks.add(Task(title: title));
+      _tasks.add(Task(title: title)..inToday = toToday);
       _controller.clear();
     });
+    if (!toToday) _notify('Today is full — added to Scheduled.');
   }
 
-  void _toggleTask(Task task) => setState(() => task.isDone = !task.isDone);
+  void _toggleTask(Task task) {
+    // Re-opening a finished task in Today needs a free slot.
+    if (task.isDone && task.inToday && !_hasTodaySlot) {
+      _notify('Today is full. Complete another task first.');
+      return;
+    }
+    setState(() => task.isDone = !task.isDone);
+  }
+
+  void _moveToToday(Task task) {
+    if (task.inToday) return;
+    if (!_hasTodaySlot) {
+      _notify('Today is full. Complete a task to free a slot.');
+      return;
+    }
+    setState(() => task.inToday = true);
+    _notify('Moved to Today.');
+  }
   void _deleteTask(Task task) => setState(() => _tasks.remove(task));
 
   void _openAiPage(Task task) {
@@ -1566,8 +1610,6 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     setState(() => task.title = newTitle);
   }
 
-  int get _completedCount => _tasks.where((t) => t.isDone).length;
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -1578,9 +1620,14 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
       appBar: AppBar(
         title: Text(todoHeading()),
+        bottom: const TabBar(
+          tabs: [Tab(text: 'Today'), Tab(text: 'Scheduled')],
+        ),
       ),
       drawer: Drawer(
         backgroundColor: AppColors.canvas,
@@ -1614,21 +1661,84 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
       body: Column(
         children: [
           Expanded(
-            child: Column(
+            child: TabBarView(
               children: [
-                _buildProgressBar(colorScheme),
-                Expanded(child: _buildTaskList(colorScheme)),
+                _buildTodayTab(colorScheme),
+                _buildScheduledTab(colorScheme),
               ],
             ),
           ),
           _buildInputArea(colorScheme),
         ],
       ),
+      ),
     );
   }
 
-  Widget _buildProgressBar(ColorScheme colorScheme) {
-    if (_tasks.isEmpty) return const SizedBox.shrink();
+  Widget _buildTodayTab(ColorScheme colorScheme) {
+    final tasks = _todayTasks;
+    return Column(
+      children: [
+        _buildProgressBar(tasks, colorScheme),
+        Expanded(
+          child: _buildTaskList(tasks, colorScheme,
+              emptyText: 'Nothing for today.\nAdd a task below!'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildScheduledTab(ColorScheme colorScheme) {
+    final tasks = _scheduledTasks;
+    return Column(
+      children: [
+        _buildSlotBanner(colorScheme),
+        Expanded(
+          child: _buildTaskList(tasks, colorScheme,
+              emptyText:
+                  'Nothing scheduled.\nTasks added while Today is full wait here.'),
+        ),
+      ],
+    );
+  }
+
+  /// Tells the user whether a Scheduled task can be moved up right now.
+  Widget _buildSlotBanner(ColorScheme colorScheme) {
+    final free = maxTodayTasks - _openTodayCount;
+    final hasSlot = free > 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: hasSlot ? AppColors.fill : AppColors.brandSoft,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Icon(hasSlot ? Icons.check_circle_outline : Icons.lock_outline,
+                size: 18,
+                color: hasSlot ? colorScheme.onSurfaceVariant : AppColors.brand),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                hasSlot
+                    ? 'Today has $free free ${free == 1 ? 'slot' : 'slots'}. '
+                        'Move a task up when you are ready.'
+                    : 'Today is full. Complete a task to free a slot.',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressBar(List<Task> tasks, ColorScheme colorScheme) {
+    if (tasks.isEmpty) return const SizedBox.shrink();
+    final completed = tasks.where((t) => t.isDone).length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Column(
@@ -1637,15 +1747,15 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('$_completedCount of ${_tasks.length} completed',
+              Text('$completed of ${tasks.length} completed',
                   style: TextStyle(color: colorScheme.onSurfaceVariant)),
-              Text('${(_completedCount / _tasks.length * 100).round()}%',
+              Text('${(completed / tasks.length * 100).round()}%',
                   style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.primary)),
             ],
           ),
           const SizedBox(height: 6),
           LinearProgressIndicator(
-            value: _completedCount / _tasks.length,
+            value: completed / tasks.length,
             borderRadius: BorderRadius.circular(4),
             minHeight: 6,
           ),
@@ -1654,16 +1764,18 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildTaskList(ColorScheme colorScheme) {
+  Widget _buildTaskList(List<Task> tasks, ColorScheme colorScheme,
+      {required String emptyText}) {
     if (!_loaded) return const Center(child: CircularProgressIndicator());
-    if (_tasks.isEmpty) {
+    if (tasks.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.check_circle_outline, size: 64, color: colorScheme.outlineVariant),
             const SizedBox(height: 12),
-            Text('No tasks yet. Add one below!',
+            Text(emptyText,
+                textAlign: TextAlign.center,
                 style: TextStyle(color: colorScheme.onSurfaceVariant)),
           ],
         ),
@@ -1671,9 +1783,9 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: _tasks.length,
+      itemCount: tasks.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (_, i) => _buildTaskCard(_tasks[i], colorScheme),
+      itemBuilder: (_, i) => _buildTaskCard(tasks[i], colorScheme),
     );
   }
 
@@ -1799,6 +1911,21 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
                 ),
               ),
 
+              // Scheduled tasks can be pulled into Today once a slot is free
+              if (!task.inToday && !task.isDone)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed:
+                          _hasTodaySlot ? () => _moveToToday(task) : null,
+                      icon: const Icon(Icons.arrow_upward, size: 16),
+                      label: const Text('Move to Today'),
+                    ),
+                  ),
+                ),
+
               // Expandable details
               AnimatedSize(
                 duration: const Duration(milliseconds: 200),
@@ -1921,7 +2048,6 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   }
 
   Widget _buildInputArea(ColorScheme colorScheme) {
-    final atLimit = _tasks.length >= _maxTasks;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       decoration: const BoxDecoration(
@@ -1934,10 +2060,11 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
             child: TextField(
               controller: _controller,
               onSubmitted: (_) => _addTask(),
-              enabled: !atLimit,
               maxLength: 100,
               decoration: InputDecoration(
-                hintText: atLimit ? 'Task limit reached' : 'Capture a new task…',
+                hintText: _hasTodaySlot
+                    ? 'Capture a new task…'
+                    : 'Today is full · adds to Scheduled',
                 counterText: '',
                 filled: true,
                 fillColor: AppColors.fill,
@@ -1964,7 +2091,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
           ),
           const SizedBox(width: 10),
           FilledButton(
-            onPressed: atLimit ? null : _addTask,
+            onPressed: _addTask,
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.all(14),
               shape: const CircleBorder(),

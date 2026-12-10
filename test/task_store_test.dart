@@ -27,7 +27,7 @@ void main() {
     task.reflectComments
         .add(TaskComment(author: CommentAuthor.ai, text: 'Placed in Schedule'));
 
-    await TaskStore.save([task, Task(title: 'Second')]);
+    await TaskStore.save([task, Task(title: 'Second')..inToday = false]);
     final loaded = await TaskStore.load();
 
     expect(loaded.map((t) => t.title), ['Plan offsite', 'Second']);
@@ -48,6 +48,8 @@ void main() {
     expect(t.organizeComments, isEmpty);
     expect(t.reflectComments.single.text, 'Placed in Schedule');
     expect(loaded.last.stage, GtdStage.capture);
+    expect(t.inToday, isTrue);
+    expect(loaded.last.inToday, isFalse);
     expect(loaded.last.eisenhowerQuadrant, isNull);
     expect(loaded.last.targetAt, isNull);
     expect(loaded.last.targetHasTime, isFalse);
@@ -72,6 +74,7 @@ void main() {
     expect(loaded.single.title, 'Old');
     expect(loaded.single.stage, GtdStage.capture);
     expect(loaded.single.isDone, isFalse);
+    expect(loaded.single.inToday, isTrue); // saved before tabs existed
   });
 
   test('data saved with the removed schedule fields still loads', () async {
