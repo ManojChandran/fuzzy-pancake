@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -130,6 +129,10 @@ ThemeData buildAppTheme() {
     ),
   );
 }
+
+/// App bar heading, e.g. "ToDo: 10/12/2026" (dd/MM/yyyy).
+String todoHeading([DateTime? now]) =>
+    'ToDo: ${DateFormat('dd/MM/yyyy').format(now ?? DateTime.now())}';
 
 /// Todoist-style priority colour for the round checkbox.
 Color priorityColor(String priority) {
@@ -296,22 +299,26 @@ class Task {
   // Set by AI during Reflect
   EisenhowerQuadrant? eisenhowerQuadrant;
 
-  // Set by the user during Engage (time blocked on the calendar)
-  DateTime? scheduledStart;
-  int scheduledMinutes = 0;
+  // Set by AI during Reflect: when the user plans to do (or follow up on) it
+  DateTime? targetAt;
+  bool targetHasTime = false;
 
-  /// e.g. "Tue, Jun 3 · 2:00 PM – 2:30 PM". Empty when nothing is scheduled.
-  String get scheduledLabel {
-    final start = scheduledStart;
-    if (start == null) return '';
-    final end = start.add(Duration(minutes: scheduledMinutes));
-    return '${DateFormat('EEE, MMM d · h:mm a').format(start)}'
-        ' – ${DateFormat('h:mm a').format(end)}';
+  /// e.g. "Today · 2:00 PM", "Tomorrow", "Fri, Jun 6". Empty when not set.
+  String get targetLabel {
+    final t = targetAt;
+    if (t == null) return '';
+    final now = DateTime.now();
+    final days = DateTime.utc(t.year, t.month, t.day)
+        .difference(DateTime.utc(now.year, now.month, now.day))
+        .inDays;
+    final date = days == 0
+        ? 'Today'
+        : days == 1
+            ? 'Tomorrow'
+            : DateFormat(t.year == now.year ? 'EEE, MMM d' : 'EEE, MMM d, yyyy')
+                .format(t);
+    return targetHasTime ? '$date · ${DateFormat('h:mm a').format(t)}' : date;
   }
-
-  /// An Engage task must have time blocked before it can be completed.
-  bool get needsSchedule =>
-      stage == GtdStage.engage && scheduledStart == null;
 
   final DateTime createdAt;
   final List<TaskComment> clarifyComments;
@@ -340,8 +347,8 @@ class Task {
         'dependencies': dependencies,
         'priority': priority,
         'quadrant': eisenhowerQuadrant?.name,
-        'scheduledStart': scheduledStart?.toIso8601String(),
-        'scheduledMinutes': scheduledMinutes,
+        'targetAt': targetAt?.toIso8601String(),
+        'targetHasTime': targetHasTime,
         'createdAt': createdAt.toIso8601String(),
         'clarifyComments': clarifyComments.map((c) => c.toJson()).toList(),
         'organizeComments': organizeComments.map((c) => c.toJson()).toList(),
@@ -373,9 +380,8 @@ class Task {
       ..eisenhowerQuadrant = EisenhowerQuadrant.values
           .where((q) => q.name == json['quadrant'])
           .firstOrNull
-      ..scheduledStart =
-          DateTime.tryParse((json['scheduledStart'] as String?) ?? '')
-      ..scheduledMinutes = (json['scheduledMinutes'] as int?) ?? 0;
+      ..targetAt = DateTime.tryParse((json['targetAt'] as String?) ?? '')
+      ..targetHasTime = json['targetHasTime'] == true;
 
     task.clarifyComments.addAll(comments(json['clarifyComments']));
     task.organizeComments.addAll(comments(json['organizeComments']));
@@ -555,7 +561,8 @@ Rules:
         bootstrapMessage: 'Please start organizing my task.',
       );
   /// Reflect session — Eisenhower matrix grilling.
-  /// Signals completion with [REFLECTED] and embeds quadrant in [QUADRANT]...[/QUADRANT].
+  /// Signals completion with [REFLECTED]; embeds the quadrant in [QUADRANT] and
+  /// the target date/time in [TARGET].
   static Future<String> reflect({
     required String taskTitle,
     required String taskDescription,
@@ -577,22 +584,26 @@ Task: "$taskTitle"
 Description: "$taskDescription"
 Next Action: "$nextAction"
 Priority from organize: "$priority"
+Today is ${DateFormat('EEEE, yyyy-MM-dd HH:mm').format(DateTime.now())} (the user's local time).
 
 Rules:
 1. Ask ONE focused question at a time.
 2. First ask about urgency — does this need to happen today or this week, or can it wait?
 3. Then ask about importance — does this directly move the needle on key goals, or is it just noise?
-4. Use the user's answers to place the task in the correct quadrant.
-5. After 2–3 exchanges, when you have a clear picture:
-   a. Explain which quadrant you are placing it in and why, in one or two sentences.
-   b. Embed the quadrant token — use exactly one of: Do, Schedule, Delegate, Eliminate.
-   c. End with [REFLECTED].
-   Example format:
-   This task is urgent and directly tied to your goals, so I'm placing it in Do — act on it now.
+4. Use the answers to decide the quadrant.
+5. Unless the quadrant is Eliminate, then ask for a target. For Do and Schedule: when will the user actually do it? For Delegate: when should they follow up? Get a specific date, plus a time of day if they have one. If the answer is vague ("soon", "later"), ask for a concrete date. Resolve words like "tomorrow" or "Friday" using today's date above. The target must not be in the past.
+6. After 3-4 exchanges, when you have a clear picture:
+   a. Explain the quadrant and why in one or two sentences, and mention the target.
+   b. Embed the quadrant token, using exactly one of: Do, Schedule, Delegate, Eliminate.
+   c. Embed the target token (leave it out for Eliminate). Use the format YYYY-MM-DD when only a date is known, or YYYY-MM-DDTHH:MM (24-hour, local time) when a time is known.
+   d. End with [REFLECTED].
+   Layout:
+   <your explanation>
    [QUADRANT]Do[/QUADRANT]
+   [TARGET]YYYY-MM-DDTHH:MM[/TARGET]
    [REFLECTED]
-6. Only add [REFLECTED] when confident. Never prematurely.
-7. Do not mention GTD, the Eisenhower Matrix by name, or that you are an AI. Just ask and reason naturally.
+7. Never add [REFLECTED] for Do or Schedule without a valid [TARGET]. Only add [REFLECTED] when confident.
+8. Do not mention GTD, the Eisenhower Matrix by name, or that you are an AI. Just ask and reason naturally.
 '''),
         history: history,
         bootstrapMessage: 'Please start the reflection on my task.',
@@ -669,6 +680,7 @@ class _AiChatPageState extends State<_AiChatPage> {
           .replaceAll(RegExp(r'\[DEPENDENCIES\].*?\[/DEPENDENCIES\]', dotAll: true), '')
           .replaceAll(RegExp(r'\[PRIORITY\].*?\[/PRIORITY\]', dotAll: true), '')
           .replaceAll(RegExp(r'\[QUADRANT\].*?\[/QUADRANT\]', dotAll: true), '')
+          .replaceAll(RegExp(r'\[TARGET\].*?\[/TARGET\]', dotAll: true), '')
           .replaceAll('[CLARIFIED]', '')
           .replaceAll('[ORGANIZED]', '')
           .replaceAll('[REFLECTED]', '')
@@ -1075,6 +1087,51 @@ class OrganizePage extends StatelessWidget {
 // ReflectPage
 // ---------------------------------------------------------------------------
 
+/// What the AI decided during Reflect.
+class ReflectOutcome {
+  final EisenhowerQuadrant quadrant;
+  final DateTime? target;
+  final bool targetHasTime;
+  const ReflectOutcome(this.quadrant, this.target, this.targetHasTime);
+}
+
+/// Reads the AI's final Reflect message. Returns null until it is complete
+/// and valid, so an incomplete answer keeps the conversation going:
+/// - it must contain [REFLECTED] and a known [QUADRANT]
+/// - Do and Schedule also need a [TARGET] that is not in the past
+ReflectOutcome? parseReflectOutcome(String response, {DateTime? now}) {
+  if (!response.contains('[REFLECTED]')) return null;
+
+  String token(String tag) =>
+      RegExp('\\[$tag\\](.*?)\\[/$tag\\]', dotAll: true)
+          .firstMatch(response)
+          ?.group(1)
+          ?.trim() ??
+      '';
+
+  final quadrant = switch (token('QUADRANT').toLowerCase()) {
+    'do' => EisenhowerQuadrant.doNow,
+    'schedule' => EisenhowerQuadrant.schedule,
+    'delegate' => EisenhowerQuadrant.delegate,
+    'eliminate' => EisenhowerQuadrant.eliminate,
+    _ => null,
+  };
+  if (quadrant == null) return null;
+
+  final raw = token('TARGET');
+  final parsed = DateTime.tryParse(raw);
+  final reference = now ?? DateTime.now();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final target =
+      (parsed != null && !parsed.isBefore(today)) ? parsed : null;
+
+  if (quadrant.movesToEngage && target == null) return null;
+  if (quadrant == EisenhowerQuadrant.eliminate) {
+    return ReflectOutcome(quadrant, null, false);
+  }
+  return ReflectOutcome(quadrant, target, target != null && raw.contains(':'));
+}
+
 class ReflectPage extends StatelessWidget {
   final Task task;
   final VoidCallback onStageChanged;
@@ -1085,28 +1142,13 @@ class ReflectPage extends StatelessWidget {
     required this.onStageChanged,
   });
 
-  static String _extractToken(String response, String tag) {
-    final regex = RegExp('\\[$tag\\](.*?)\\[/$tag\\]', dotAll: true);
-    return regex.firstMatch(response)?.group(1)?.trim() ?? '';
-  }
-
-  static EisenhowerQuadrant? _parseQuadrant(String value) {
-    switch (value.trim().toLowerCase()) {
-      case 'do':        return EisenhowerQuadrant.doNow;
-      case 'schedule':  return EisenhowerQuadrant.schedule;
-      case 'delegate':  return EisenhowerQuadrant.delegate;
-      case 'eliminate': return EisenhowerQuadrant.eliminate;
-      default:          return null;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return _AiChatPage(
       task: task,
       comments: task.reflectComments,
       pageTitle: 'Reflect on Task',
-      completionBannerText: 'Reflection complete — task placed in Eisenhower matrix.',
+      completionBannerText: 'Reflection complete — quadrant and target set.',
       callAi: (history) => GeminiService.reflect(
         taskTitle: task.title,
         taskDescription: task.description,
@@ -1114,60 +1156,81 @@ class ReflectPage extends StatelessWidget {
         priority: task.priority,
         history: history,
       ),
-      isComplete: (response) => response.contains('[REFLECTED]'),
+      isComplete: (response) => parseReflectOutcome(response) != null,
       onComplete: (response) {
-        final quadrantStr = _extractToken(response, 'QUADRANT');
-        final quadrant = _parseQuadrant(quadrantStr);
-        if (quadrant != null) {
-          task.eisenhowerQuadrant = quadrant;
-          if (quadrant.movesToEngage) {
-            task.stage = GtdStage.engage;
-          } else {
-            // Delegate / Eliminate — mark done and stay at Reflect
-            task.stage = GtdStage.reflect;
-            task.isDone = true;
-          }
+        final outcome = parseReflectOutcome(response);
+        if (outcome == null) return;
+        task.eisenhowerQuadrant = outcome.quadrant;
+        task.targetAt = outcome.target;
+        task.targetHasTime = outcome.targetHasTime;
+        if (outcome.quadrant.movesToEngage) {
+          task.stage = GtdStage.engage;
         } else {
+          // Delegate / Eliminate — mark done and stay at Reflect
           task.stage = GtdStage.reflect;
+          task.isDone = true;
         }
       },
       onStageChanged: onStageChanged,
       metadataBuilder: (ctx, t) {
         final q = t.eisenhowerQuadrant;
         if (q == null) return const SizedBox.shrink();
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          color: q.color.withValues(alpha: 0.08),
-          child: Row(
-            children: [
-              Icon(q.icon, size: 18, color: q.color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        final scheme = Theme.of(ctx).colorScheme;
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              color: q.color.withValues(alpha: 0.08),
+              child: Row(
+                children: [
+                  Icon(q.icon, size: 18, color: q.color),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(q.label,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: q.color)),
+                        Text(q.description,
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (t.targetAt != null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                color: scheme.surfaceContainerHighest,
+                child: Row(
                   children: [
-                    Text(q.label,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                            color: q.color)),
-                    Text(q.description,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+                    Icon(Icons.event_outlined,
+                        size: 16, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Text('Target: ${t.targetLabel}',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
-            ],
-          ),
+          ],
         );
       },
     );
   }
 }
 
-
+// ---------------------------------------------------------------------------
+// Shared metadata panel widget
+// ---------------------------------------------------------------------------
 
 class _MetaItem {
   final IconData icon;
@@ -1433,7 +1496,10 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   /// a half-finished conversation is kept.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_loaded && state != AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed) {
+      // Refresh the date in the heading (super.setState: nothing to save).
+      super.setState(() {});
+    } else if (_loaded) {
       TaskStore.save(_tasks);
     }
   }
@@ -1474,114 +1540,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
       return;
     }
     Navigator.push(context, MaterialPageRoute(builder: (_) => page))
-        .then((_) => _afterAiPage(task));
-  }
-
-  /// Called when an AI session closes. A task that just reached Engage must
-  /// have time blocked, so the scheduling step opens automatically.
-  void _afterAiPage(Task task) {
-    if (!mounted) return;
-    setState(() {});
-    if (task.needsSchedule) _scheduleTask(task);
-  }
-
-  /// Engage step: user picks date, time and duration, the app asks for
-  /// confirmation, adds the event to the calendar, then marks the task done.
-  Future<void> _scheduleTask(Task task) async {
-    final result = await showModalBottomSheet<_TimeBlock>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      showDragHandle: true,
-      builder: (_) => _BlockTimeSheet(taskTitle: task.title),
-    );
-    if (result == null || !mounted) return;
-
-    final fmt = DateFormat('EEE, MMM d · h:mm a');
-    final end = result.start.add(Duration(minutes: result.minutes));
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirm time block'),
-        content: Text(
-          'Block ${fmt.format(result.start)} – ${DateFormat('h:mm a').format(end)} '
-          '(${result.minutes} min) on your calendar for "${task.title}"?\n\n'
-          'The task will be marked as done.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Change time')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirm')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (confirmed != true) {
-      _scheduleTask(task); // scheduling is required, so ask again
-      return;
-    }
-
-    final details = [
-      if (task.description.isNotEmpty) task.description,
-      if (task.nextAction.isNotEmpty) 'Next action: ${task.nextAction}',
-    ].join('\n');
-
-    final launched = await Add2Calendar.addEvent2Cal(Event(
-      title: task.title,
-      description: details,
-      startDate: result.start,
-      endDate: end,
-    ));
-    if (!mounted) return;
-
-    if (!launched) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Could not open the calendar. Please try again.')),
-      );
-      _scheduleTask(task);
-      return;
-    }
-
-    // The calendar app is now in front. This dialog waits in the todo app
-    // until the user comes back and says whether the event was saved.
-    final saved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.event_available_outlined),
-        title: const Text('Did you save the event?'),
-        content: Text(
-          'Confirm once "${task.title}" is saved in your calendar for '
-          '${DateFormat('EEE, MMM d · h:mm a').format(result.start)}.\n\n'
-          'The task will show this planned time and be marked done.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Not saved')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Yes, saved')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-
-    if (saved != true) {
-      _scheduleTask(task); // nothing is recorded until the user confirms
-      return;
-    }
-
-    setState(() {
-      task.scheduledStart = result.start;
-      task.scheduledMinutes = result.minutes;
-      task.isDone = true;
-    });
+        .then((_) => setState(() {}));
   }
 
   void _openCommentHistory(Task task) {
@@ -1598,31 +1557,13 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
         .then((_) => setState(() {}));
   }
 
-  void _showEditDialog(Task task) {
-    final editController = TextEditingController(text: task.title);
-    showDialog(
+  Future<void> _showEditDialog(Task task) async {
+    final newTitle = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Task'),
-        content: TextField(
-          controller: editController,
-          autofocus: true,
-          maxLength: 100,
-          decoration: const InputDecoration(hintText: 'Task title'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              final newTitle = editController.text.trim();
-              if (newTitle.isNotEmpty) setState(() => task.title = newTitle);
-              Navigator.pop(ctx);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    ).then((_) => editController.dispose());
+      builder: (_) => _EditTaskDialog(initialTitle: task.title),
+    );
+    if (newTitle == null || !mounted) return;
+    setState(() => task.title = newTitle);
   }
 
   int get _completedCount => _tasks.where((t) => t.isDone).length;
@@ -1639,7 +1580,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Day'),
+        title: Text(todoHeading()),
       ),
       drawer: Drawer(
         backgroundColor: AppColors.canvas,
@@ -1650,7 +1591,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
             children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 24, 20, 16),
-                child: Text('My Day',
+                child: Text('Todo',
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -1771,9 +1712,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
                     activeColor: priorityColor(task.priority),
                     side: BorderSide(
                         color: priorityColor(task.priority), width: 2),
-                    onChanged: (_) => task.needsSchedule
-                        ? _scheduleTask(task)
-                        : _toggleTask(task),
+                    onChanged: (_) => _toggleTask(task),
                   ),
                   Expanded(
                     child: Text(
@@ -1793,28 +1732,6 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
                 ],
               ),
 
-              // Planned time (set when the calendar is blocked in Engage)
-              if (task.scheduledStart != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 12, 6),
-                  child: Row(
-                    children: [
-                      Icon(Icons.event_available_outlined,
-                          size: 14, color: colorScheme.primary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Planned: ${task.scheduledLabel}',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.primary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
               // Stage chip + timestamp + comment count
               Padding(
                 padding: const EdgeInsets.only(left: 12, bottom: 4),
@@ -1822,11 +1739,9 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
                   children: [
                     // Stage chip — AI-actionable stages open AI page, others are read-only
                     GestureDetector(
-                      onTap: task.needsSchedule
-                          ? () => _scheduleTask(task)
-                          : task.stage.isAiActionable
-                              ? () => _openAiPage(task)
-                              : null,
+                      onTap: task.stage.isAiActionable
+                          ? () => _openAiPage(task)
+                          : null,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
@@ -1837,21 +1752,17 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              task.needsSchedule
-                                  ? Icons.event_available_outlined
-                                  : task.stage.isAiActionable
-                                      ? Icons.auto_awesome
-                                      : task.stage.icon,
+                              task.stage.isAiActionable
+                                  ? Icons.auto_awesome
+                                  : task.stage.icon,
                               size: 13,
                               color: task.stage.color,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              task.needsSchedule
-                                  ? 'Block time'
-                                  : task.stage.isAiActionable
-                                      ? task.stage.actionLabel
-                                      : task.stage.label,
+                              task.stage.isAiActionable
+                                  ? task.stage.actionLabel
+                                  : task.stage.label,
                               style: TextStyle(
                                   fontSize: 11,
                                   color: task.stage.color,
@@ -1910,7 +1821,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
         task.nextAction.isNotEmpty ||
         task.dependencies.isNotEmpty ||
         task.priority.isNotEmpty ||
-        task.scheduledStart != null ||
+        task.targetAt != null ||
         task.eisenhowerQuadrant != null;
 
     return Padding(
@@ -1938,11 +1849,8 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
           if (task.priority.isNotEmpty)
             _detailRow(
                 Icons.flag_outlined, 'Priority', task.priority, colorScheme),
-          if (task.scheduledStart != null)
-            _detailRow(
-                Icons.event_available_outlined,
-                'Scheduled',
-                '${task.scheduledLabel} (${task.scheduledMinutes} min)',
+          if (task.targetAt != null)
+            _detailRow(Icons.event_outlined, 'Target', task.targetLabel,
                 colorScheme),
           if (task.eisenhowerQuadrant != null)
             _eisenhowerBadge(task.eisenhowerQuadrant!),
@@ -2070,163 +1978,53 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
 }
 
 // ---------------------------------------------------------------------------
-// Engage: time-blocking sheet
+// Edit task dialog
+// The dialog owns its TextEditingController so it is only disposed once the
+// dialog is fully removed from the tree. Disposing it from the caller as soon
+// as the route pops breaks the TextField while it is still animating out.
 // ---------------------------------------------------------------------------
 
-class _TimeBlock {
-  final DateTime start;
-  final int minutes;
-  const _TimeBlock(this.start, this.minutes);
-}
-
-class _BlockTimeSheet extends StatefulWidget {
-  final String taskTitle;
-  const _BlockTimeSheet({required this.taskTitle});
+class _EditTaskDialog extends StatefulWidget {
+  final String initialTitle;
+  const _EditTaskDialog({required this.initialTitle});
 
   @override
-  State<_BlockTimeSheet> createState() => _BlockTimeSheetState();
+  State<_EditTaskDialog> createState() => _EditTaskDialogState();
 }
 
-class _BlockTimeSheetState extends State<_BlockTimeSheet> {
-  static const _durations = [15, 30, 45, 60, 90, 120];
+class _EditTaskDialogState extends State<_EditTaskDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialTitle);
 
-  late DateTime _date;
-  late TimeOfDay _time;
-  int _minutes = 30;
+  void _save() {
+    final title = _controller.text.trim();
+    // An empty title is ignored, same as before.
+    Navigator.pop(context, title.isEmpty ? null : title);
+  }
 
   @override
-  void initState() {
-    super.initState();
-    // Default to the next half-hour slot.
-    final now = DateTime.now().add(const Duration(minutes: 30));
-    final rounded = DateTime(
-        now.year, now.month, now.day, now.hour, now.minute < 30 ? 30 : 0)
-        .add(Duration(hours: now.minute < 30 ? 0 : 1));
-    _date = DateTime(rounded.year, rounded.month, rounded.day);
-    _time = TimeOfDay(hour: rounded.hour, minute: rounded.minute);
-  }
-
-  DateTime get _start =>
-      DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
-
-  bool get _isValid => _start.isAfter(DateTime.now());
-
-  Future<void> _pickDate() async {
-    final today = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date.isBefore(DateTime(today.year, today.month, today.day))
-          ? today
-          : _date,
-      firstDate: DateTime(today.year, today.month, today.day),
-      lastDate: today.add(const Duration(days: 365)),
-    );
-    if (picked != null) setState(() => _date = picked);
-  }
-
-  Future<void> _pickTime() async {
-    final picked =
-        await showTimePicker(context: context, initialTime: _time);
-    if (picked != null) setState(() => _time = picked);
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final end = _start.add(Duration(minutes: _minutes));
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('When will you do this?',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(widget.taskTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickDate,
-                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                    label: Text(DateFormat('EEE, MMM d').format(_date)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickTime,
-                    icon: const Icon(Icons.access_time, size: 18),
-                    label: Text(_time.format(context)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('Duration',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: _durations
-                  .map((m) => ChoiceChip(
-                        label: Text(m < 60
-                            ? '$m min'
-                            : m % 60 == 0
-                                ? '${m ~/ 60} h'
-                                : '${m ~/ 60} h ${m % 60} min'),
-                        selected: _minutes == m,
-                        onSelected: (_) => setState(() => _minutes = m),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _isValid
-                  ? '${DateFormat('EEE, MMM d · h:mm a').format(_start)} – '
-                      '${DateFormat('h:mm a').format(end)}'
-                  : 'Pick a time in the future.',
-              style: TextStyle(
-                  fontSize: 13,
-                  color: _isValid
-                      ? colorScheme.onSurface
-                      : colorScheme.error),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Later'),
-                ),
-                const Spacer(),
-                FilledButton.icon(
-                  onPressed: _isValid
-                      ? () => Navigator.pop(
-                          context, _TimeBlock(_start, _minutes))
-                      : null,
-                  icon: const Icon(Icons.event_available_outlined),
-                  label: const Text('Review'),
-                ),
-              ],
-            ),
-          ],
-        ),
+    return AlertDialog(
+      title: const Text('Edit Task'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 100,
+        onSubmitted: (_) => _save(),
+        decoration: const InputDecoration(hintText: 'Task title'),
       ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel')),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }

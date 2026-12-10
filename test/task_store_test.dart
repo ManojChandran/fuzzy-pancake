@@ -10,7 +10,6 @@ void main() {
   });
 
   test('a fully populated task survives save and load', () async {
-    final start = DateTime(2030, 6, 3, 14, 0);
     final task = Task(title: 'Plan offsite')
       ..isDone = true
       ..stage = GtdStage.engage
@@ -19,8 +18,8 @@ void main() {
       ..dependencies = 'Budget approval'
       ..priority = 'High'
       ..eisenhowerQuadrant = EisenhowerQuadrant.schedule
-      ..scheduledStart = start
-      ..scheduledMinutes = 45;
+      ..targetAt = DateTime(2030, 6, 7, 14, 30)
+      ..targetHasTime = true;
     task.clarifyComments
         .add(TaskComment(author: CommentAuthor.ai, text: 'What is the goal?'));
     task.clarifyComments
@@ -40,8 +39,8 @@ void main() {
     expect(t.dependencies, 'Budget approval');
     expect(t.priority, 'High');
     expect(t.eisenhowerQuadrant, EisenhowerQuadrant.schedule);
-    expect(t.scheduledStart, start);
-    expect(t.scheduledMinutes, 45);
+    expect(t.targetAt, DateTime(2030, 6, 7, 14, 30));
+    expect(t.targetHasTime, isTrue);
     expect(t.createdAt, task.createdAt);
     expect(t.clarifyComments.map((c) => c.text),
         ['What is the goal?', 'Team bonding']);
@@ -50,7 +49,8 @@ void main() {
     expect(t.reflectComments.single.text, 'Placed in Schedule');
     expect(loaded.last.stage, GtdStage.capture);
     expect(loaded.last.eisenhowerQuadrant, isNull);
-    expect(loaded.last.scheduledStart, isNull);
+    expect(loaded.last.targetAt, isNull);
+    expect(loaded.last.targetHasTime, isFalse);
   });
 
   test('corrupt data loads as empty and is kept aside, not lost', () async {
@@ -72,5 +72,18 @@ void main() {
     expect(loaded.single.title, 'Old');
     expect(loaded.single.stage, GtdStage.capture);
     expect(loaded.single.isDone, isFalse);
+  });
+
+  test('data saved with the removed schedule fields still loads', () async {
+    SharedPreferences.setMockInitialValues({
+      'tasks_v1': '[{"title":"Legacy","stage":"engage","isDone":true,'
+          '"scheduledStart":"2030-06-03T14:00:00.000","scheduledMinutes":45}]',
+    });
+
+    final loaded = await TaskStore.load();
+
+    expect(loaded.single.title, 'Legacy');
+    expect(loaded.single.stage, GtdStage.engage);
+    expect(loaded.single.isDone, isTrue);
   });
 }

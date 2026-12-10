@@ -26,7 +26,7 @@ Every task follows the Getting Things Done (GTD) five-stage lifecycle. Each task
 | **Capture** | Blue-grey | Newly added, not yet processed |
 | **Clarify** | Orange | Being defined — what is it and what needs to happen? |
 | **Organize** | Blue | Assigned a place and priority |
-| **Reflect** | Purple | Reviewed and confirmed still relevant |
+| **Reflect** | Purple | Placed in the Eisenhower matrix (Do, Schedule, Delegate, Eliminate) and given a target date/time |
 | **Engage** | Green | Actively being worked on |
 
 Tasks start at Capture automatically. Engage is the final stage and cannot be advanced further.
