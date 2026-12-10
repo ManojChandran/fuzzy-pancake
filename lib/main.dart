@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------------------------------------------------------------------------
 // Bootstrap
@@ -254,8 +257,23 @@ class TaskComment {
   final String text;
   final DateTime createdAt;
 
-  TaskComment({required this.author, required this.text})
-      : createdAt = DateTime.now();
+  TaskComment({required this.author, required this.text, DateTime? createdAt})
+      : createdAt = createdAt ?? DateTime.now();
+
+  Map<String, dynamic> toJson() => {
+        'author': author.name,
+        'text': text,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory TaskComment.fromJson(Map<String, dynamic> json) => TaskComment(
+        author: CommentAuthor.values.firstWhere(
+          (a) => a.name == json['author'],
+          orElse: () => CommentAuthor.ai,
+        ),
+        text: (json['text'] as String?) ?? '',
+        createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? ''),
+      );
 }
 
 // ---------------------------------------------------------------------------
@@ -300,7 +318,7 @@ class Task {
   final List<TaskComment> organizeComments;
   final List<TaskComment> reflectComments;
 
-  Task({required this.title})
+  Task({required this.title, DateTime? createdAt})
       : isDone = false,
         stage = GtdStage.capture,
         description = '',
@@ -308,10 +326,62 @@ class Task {
         dependencies = '',
         priority = '',
         eisenhowerQuadrant = null,
-        createdAt = DateTime.now(),
+        createdAt = createdAt ?? DateTime.now(),
         clarifyComments = [],
         organizeComments = [],
         reflectComments = [];
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'isDone': isDone,
+        'stage': stage.name,
+        'description': description,
+        'nextAction': nextAction,
+        'dependencies': dependencies,
+        'priority': priority,
+        'quadrant': eisenhowerQuadrant?.name,
+        'scheduledStart': scheduledStart?.toIso8601String(),
+        'scheduledMinutes': scheduledMinutes,
+        'createdAt': createdAt.toIso8601String(),
+        'clarifyComments': clarifyComments.map((c) => c.toJson()).toList(),
+        'organizeComments': organizeComments.map((c) => c.toJson()).toList(),
+        'reflectComments': reflectComments.map((c) => c.toJson()).toList(),
+      };
+
+  /// Tolerant of missing or unknown fields so older saved data keeps loading.
+  factory Task.fromJson(Map<String, dynamic> json) {
+    List<TaskComment> comments(Object? raw) => (raw is List)
+        ? raw
+            .whereType<Map<String, dynamic>>()
+            .map(TaskComment.fromJson)
+            .toList()
+        : <TaskComment>[];
+
+    final task = Task(
+      title: (json['title'] as String?) ?? '',
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? ''),
+    )
+      ..isDone = json['isDone'] == true
+      ..stage = GtdStage.values.firstWhere(
+        (g) => g.name == json['stage'],
+        orElse: () => GtdStage.capture,
+      )
+      ..description = (json['description'] as String?) ?? ''
+      ..nextAction = (json['nextAction'] as String?) ?? ''
+      ..dependencies = (json['dependencies'] as String?) ?? ''
+      ..priority = (json['priority'] as String?) ?? ''
+      ..eisenhowerQuadrant = EisenhowerQuadrant.values
+          .where((q) => q.name == json['quadrant'])
+          .firstOrNull
+      ..scheduledStart =
+          DateTime.tryParse((json['scheduledStart'] as String?) ?? '')
+      ..scheduledMinutes = (json['scheduledMinutes'] as int?) ?? 0;
+
+    task.clarifyComments.addAll(comments(json['clarifyComments']));
+    task.organizeComments.addAll(comments(json['organizeComments']));
+    task.reflectComments.addAll(comments(json['reflectComments']));
+    return task;
+  }
 
   /// All comments across all sessions, for the comment count badge.
   List<TaskComment> get allComments =>
@@ -327,6 +397,37 @@ class Task {
       return 'Yesterday at $time';
     }
     return '${DateFormat('MMM d, yyyy').format(createdAt)} at $time';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Local storage — tasks are saved as one JSON string in shared_preferences
+// ---------------------------------------------------------------------------
+
+class TaskStore {
+  static const _key = 'tasks_v1';
+
+  static Future<List<Task>> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null) return [];
+    try {
+      final decoded = jsonDecode(raw) as List;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(Task.fromJson)
+          .toList();
+    } catch (_) {
+      // Keep the unreadable data aside instead of silently overwriting it.
+      await prefs.setString('${_key}_corrupt', raw);
+      return [];
+    }
+  }
+
+  static Future<void> save(List<Task> tasks) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _key, jsonEncode(tasks.map((t) => t.toJson()).toList()));
   }
 }
 
@@ -1294,11 +1395,48 @@ class TodoPage extends StatefulWidget {
   State<TodoPage> createState() => _TodoPageState();
 }
 
-class _TodoPageState extends State<TodoPage> {
+class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   final List<Task> _tasks = [];
+  bool _loaded = false;
   final int _maxTasks = 10;
   final TextEditingController _controller = TextEditingController();
   final Set<Task> _expanded = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadTasks();
+  }
+
+  Future<void> _loadTasks() async {
+    final saved = await TaskStore.load();
+    if (!mounted) return;
+    // Use super.setState so loading itself does not trigger a save.
+    super.setState(() {
+      _tasks
+        ..clear()
+        ..addAll(saved);
+      _loaded = true;
+    });
+  }
+
+  /// Every change to the task list goes through setState, so saving here
+  /// keeps storage in sync without a save call at each edit.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (_loaded) TaskStore.save(_tasks);
+  }
+
+  /// AI chats edit tasks directly. Save when the app leaves the foreground so
+  /// a half-finished conversation is kept.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_loaded && state != AppLifecycleState.resumed) {
+      TaskStore.save(_tasks);
+    }
+  }
 
   void _toggleExpanded(Task task) {
     setState(() {
@@ -1308,7 +1446,7 @@ class _TodoPageState extends State<TodoPage> {
 
   void _addTask() {
     final title = _controller.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty || !_loaded) return;
     if (_tasks.length >= _maxTasks) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You can only add up to 10 tasks.')),
@@ -1491,6 +1629,7 @@ class _TodoPageState extends State<TodoPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -1575,6 +1714,7 @@ class _TodoPageState extends State<TodoPage> {
   }
 
   Widget _buildTaskList(ColorScheme colorScheme) {
+    if (!_loaded) return const Center(child: CircularProgressIndicator());
     if (_tasks.isEmpty) {
       return Center(
         child: Column(
