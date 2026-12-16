@@ -1,0 +1,278 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../models/gtd_stage.dart';
+import '../models/task.dart';
+import '../models/task_board.dart';
+import '../services/ai_coach.dart';
+import '../services/task_store.dart';
+import '../widgets/add_task_bar.dart';
+import '../widgets/edit_task_dialog.dart';
+import '../widgets/progress_summary.dart';
+import '../widgets/slot_banner.dart';
+import '../widgets/task_card.dart';
+import '../widgets/task_list_view.dart';
+import '../widgets/todo_drawer.dart';
+import 'ai_stage_pages.dart';
+import 'api_key_page.dart';
+
+/// App bar heading, e.g. "ToDo: 10/12/2026" (dd/MM/yyyy).
+String todoHeading([DateTime? now]) =>
+    'ToDo: ${DateFormat('dd/MM/yyyy').format(now ?? DateTime.now())}';
+
+/// The main screen: a Today tab and a Scheduled tab.
+class TodoPage extends StatefulWidget {
+  const TodoPage({super.key, this.store = const TaskStore(), this.coach});
+
+  final TaskStore store;
+
+  /// The AI coach. Defaults to one that talks to Gemini.
+  final AiCoach? coach;
+
+  @override
+  State<TodoPage> createState() => _TodoPageState();
+}
+
+class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
+  final _board = TaskBoard();
+  final _addController = TextEditingController();
+  final Set<Task> _expanded = {};
+  late final AiCoach _coach = widget.coach ?? AiCoach.gemini();
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _addController.dispose();
+    super.dispose();
+  }
+
+  /// Saves when the app leaves the foreground, so a half-finished AI
+  /// conversation is kept. Refreshes the heading date when it comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() {});
+    } else {
+      _save();
+    }
+  }
+
+  Future<void> _load() async {
+    final saved = await widget.store.load();
+    if (!mounted) return;
+    setState(() {
+      _board.replaceAll(saved);
+      _loaded = true;
+    });
+  }
+
+  void _save() {
+    if (_loaded) unawaited(widget.store.save(_board.all));
+  }
+
+  /// Call after the tasks changed: rebuilds the screen and saves.
+  void _tasksChanged() {
+    setState(() {});
+    _save();
+  }
+
+  void _notify(String message) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _addTask() {
+    final title = _addController.text.trim();
+    if (title.isEmpty || !_loaded) return;
+    final task = _board.add(title);
+    _addController.clear();
+    _tasksChanged();
+    if (!task.inToday) _notify('Today is full — added to Scheduled.');
+  }
+
+  void _toggleDone(Task task) {
+    if (!_board.toggleDone(task)) {
+      _notify('Today is full. Complete another task first.');
+      return;
+    }
+    _tasksChanged();
+  }
+
+  void _moveToToday(Task task) {
+    if (task.inToday) return;
+    if (!_board.moveToToday(task)) {
+      _notify('Today is full. Complete a task to free a slot.');
+      return;
+    }
+    _tasksChanged();
+    _notify('Moved to Today.');
+  }
+
+  void _deleteTask(Task task) {
+    _board.remove(task);
+    _expanded.remove(task);
+    _tasksChanged();
+  }
+
+  void _toggleExpanded(Task task) {
+    setState(() {
+      if (!_expanded.remove(task)) _expanded.add(task);
+    });
+  }
+
+  Future<void> _editTitle(Task task) async {
+    final title = await showDialog<String>(
+      context: context,
+      builder: (_) => EditTaskDialog(initialTitle: task.title),
+    );
+    if (title == null || !mounted) return;
+    task.title = title;
+    _tasksChanged();
+  }
+
+  /// The conversation that moves the task to its next stage, if any.
+  Widget? _nextConversation(Task task) => switch (task.stage) {
+    GtdStage.capture => ClarifyPage(
+      task: task,
+      coach: _coach,
+      onChanged: _tasksChanged,
+    ),
+    GtdStage.clarify => OrganizePage(
+      task: task,
+      coach: _coach,
+      onChanged: _tasksChanged,
+    ),
+    GtdStage.organize => ReflectPage(
+      task: task,
+      coach: _coach,
+      onChanged: _tasksChanged,
+    ),
+    _ => null,
+  };
+
+  /// The most recent conversation, for reading back what was said.
+  Widget _latestConversation(Task task) => switch (task.stage) {
+    GtdStage.capture || GtdStage.clarify => ClarifyPage(
+      task: task,
+      coach: _coach,
+      onChanged: _tasksChanged,
+    ),
+    GtdStage.organize => OrganizePage(
+      task: task,
+      coach: _coach,
+      onChanged: _tasksChanged,
+    ),
+    GtdStage.reflect || GtdStage.engage => ReflectPage(
+      task: task,
+      coach: _coach,
+      onChanged: _tasksChanged,
+    ),
+  };
+
+  void _openConversation(Widget? page) {
+    if (page == null) return;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page)).then((_) {
+      if (mounted) _tasksChanged();
+    });
+  }
+
+  void _openApiKeyPage() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ApiKeyPage()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(todoHeading()),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Today'),
+              Tab(text: 'Scheduled'),
+            ],
+          ),
+        ),
+        drawer: TodoDrawer(onOpenApiKey: _openApiKeyPage),
+        body: Column(
+          children: [
+            Expanded(
+              child: TabBarView(children: [_todayTab(), _scheduledTab()]),
+            ),
+            AddTaskBar(
+              controller: _addController,
+              hintText: _board.hasTodaySlot
+                  ? 'Capture a new task…'
+                  : 'Today is full · adds to Scheduled',
+              onSubmit: _addTask,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _todayTab() => Column(
+    children: [
+      ProgressSummary(tasks: _board.today),
+      Expanded(
+        child: _taskList(
+          _board.today,
+          emptyText: 'Nothing for today.\nAdd a task below!',
+        ),
+      ),
+    ],
+  );
+
+  Widget _scheduledTab() => Column(
+    children: [
+      SlotBanner(freeSlots: _board.freeTodaySlots),
+      Expanded(
+        child: _taskList(
+          _board.scheduled,
+          emptyText:
+              'Nothing scheduled.\nTasks added while Today is full wait here.',
+        ),
+      ),
+    ],
+  );
+
+  Widget _taskList(List<Task> tasks, {required String emptyText}) {
+    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    return TaskListView(
+      tasks: tasks,
+      emptyText: emptyText,
+      onDelete: _deleteTask,
+      itemBuilder: _card,
+    );
+  }
+
+  Widget _card(Task task) => TaskCard(
+    task: task,
+    expanded: _expanded.contains(task),
+    canMoveToToday: _board.hasTodaySlot,
+    actions: TaskCardActions(
+      onToggleDone: () => _toggleDone(task),
+      onEdit: () => _editTitle(task),
+      onOpenAi: () => _openConversation(_nextConversation(task)),
+      onOpenHistory: () => _openConversation(_latestConversation(task)),
+      onMoveToToday: () => _moveToToday(task),
+      onToggleExpanded: () => _toggleExpanded(task),
+    ),
+  );
+}

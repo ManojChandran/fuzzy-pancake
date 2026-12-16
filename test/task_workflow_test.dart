@@ -1,0 +1,153 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/models/ai_outcomes.dart';
+import 'package:hello_world/models/eisenhower_quadrant.dart';
+import 'package:hello_world/models/gtd_stage.dart';
+import 'package:hello_world/models/task.dart';
+
+const clarified = ClarifyOutcome(description: 'Call the accountant');
+const organized = OrganizeOutcome(
+  nextAction: 'Find the number',
+  dependencies: 'None',
+  priority: 'High',
+);
+
+ReflectOutcome reflected(EisenhowerQuadrant quadrant) => ReflectOutcome(
+  quadrant: quadrant,
+  target: DateTime(2031, 6, 4, 9),
+  targetHasTime: true,
+);
+
+Task taskAt(GtdStage stage) {
+  final task = Task(title: 'T');
+  if (stage.isAtLeast(GtdStage.clarify)) task.markClarified(clarified);
+  if (stage.isAtLeast(GtdStage.organize)) task.markOrganized(organized);
+  if (stage == GtdStage.engage) {
+    task.markReflected(reflected(EisenhowerQuadrant.doNow));
+  }
+  return task;
+}
+
+void main() {
+  group('stages move one step forward', () {
+    test('Capture to Clarify records the description', () {
+      final task = Task(title: 'T');
+
+      expect(task.markClarified(clarified), isTrue);
+
+      expect(task.stage, GtdStage.clarify);
+      expect(task.description, 'Call the accountant');
+    });
+
+    test('Clarify to Organize records next action, dependencies, priority', () {
+      final task = taskAt(GtdStage.clarify);
+
+      expect(task.markOrganized(organized), isTrue);
+
+      expect(task.stage, GtdStage.organize);
+      expect(task.nextAction, 'Find the number');
+      expect(task.dependencies, 'None');
+      expect(task.priority, 'High');
+    });
+
+    for (final quadrant in [
+      EisenhowerQuadrant.doNow,
+      EisenhowerQuadrant.schedule,
+    ]) {
+      test('${quadrant.label} goes on to Engage and stays open', () {
+        final task = taskAt(GtdStage.organize);
+
+        expect(task.markReflected(reflected(quadrant)), isTrue);
+
+        expect(task.stage, GtdStage.engage);
+        expect(task.isDone, isFalse);
+        expect(task.targetAt, DateTime(2031, 6, 4, 9));
+      });
+    }
+
+    for (final quadrant in [
+      EisenhowerQuadrant.delegate,
+      EisenhowerQuadrant.eliminate,
+    ]) {
+      test('${quadrant.label} stops at Reflect and is marked done', () {
+        final task = taskAt(GtdStage.organize);
+
+        expect(task.markReflected(reflected(quadrant)), isTrue);
+
+        expect(task.stage, GtdStage.reflect);
+        expect(task.isDone, isTrue);
+      });
+    }
+  });
+
+  group('stages cannot be skipped', () {
+    test('a Capture task cannot be organized or reflected', () {
+      final task = Task(title: 'T');
+
+      expect(task.markOrganized(organized), isFalse);
+      expect(task.markReflected(reflected(EisenhowerQuadrant.doNow)), isFalse);
+
+      expect(task.stage, GtdStage.capture);
+      expect(task.priority, '');
+      expect(task.eisenhowerQuadrant, isNull);
+    });
+
+    test('a Clarify task cannot be reflected', () {
+      final task = taskAt(GtdStage.clarify);
+
+      expect(task.markReflected(reflected(EisenhowerQuadrant.doNow)), isFalse);
+
+      expect(task.stage, GtdStage.clarify);
+    });
+  });
+
+  group('stages never go backwards', () {
+    test('a later answer cannot move an Engage task back or mark it done', () {
+      final task = taskAt(GtdStage.engage);
+
+      expect(task.markClarified(clarified), isFalse);
+      expect(task.markOrganized(organized), isFalse);
+      expect(
+        task.markReflected(reflected(EisenhowerQuadrant.eliminate)),
+        isFalse,
+      );
+
+      expect(task.stage, GtdStage.engage);
+      expect(task.isDone, isFalse);
+      expect(task.eisenhowerQuadrant, EisenhowerQuadrant.doNow);
+    });
+
+    test('a refused change leaves every field as it was', () {
+      final task = taskAt(GtdStage.organize);
+
+      task.markClarified(const ClarifyOutcome(description: 'changed'));
+
+      expect(task.description, 'Call the accountant');
+    });
+  });
+
+  group('Task.targetLabel', () {
+    String labelFor(DateTime t, {bool hasTime = false}) =>
+        (Task(title: 'x')
+              ..targetAt = t
+              ..targetHasTime = hasTime)
+            .targetLabel;
+
+    test('is empty when no target is set', () {
+      expect(Task(title: 'x').targetLabel, '');
+    });
+
+    test('says Today and Tomorrow', () {
+      final n = DateTime.now();
+      expect(labelFor(DateTime(n.year, n.month, n.day)), 'Today');
+      expect(labelFor(DateTime(n.year, n.month, n.day + 1)), 'Tomorrow');
+    });
+
+    test('adds the time of day when one was given', () {
+      final n = DateTime.now();
+      expect(
+        labelFor(DateTime(n.year, n.month, n.day, 14, 30), hasTime: true),
+        'Today · 2:30 PM',
+      );
+    });
+  });
+}

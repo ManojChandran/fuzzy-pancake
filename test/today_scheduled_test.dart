@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hello_world/main.dart';
+import 'package:hello_world/models/task_board.dart';
+import 'package:hello_world/pages/todo_page.dart';
+import 'package:hello_world/services/task_store.dart';
+import 'package:hello_world/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Builds saved tasks: [open] open + [done] completed tasks in Today, and
@@ -44,20 +47,23 @@ Future<void> addTask(WidgetTester tester, String title) async {
 
 /// Every "Move to Today" button currently on screen.
 List<ButtonStyleButton> moveButtons(WidgetTester tester) => tester
-    .widgetList<ButtonStyleButton>(find.ancestor(
-      of: find.text('Move to Today'),
-      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-    ))
+    .widgetList<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Move to Today'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    )
     .toList();
 
 Finder checkboxOf(String title) => find.descendant(
-      of: find.ancestor(of: find.text(title), matching: find.byType(Card)),
-      matching: find.byType(Checkbox),
-    );
+  of: find.ancestor(of: find.text(title), matching: find.byType(Card)),
+  matching: find.byType(Checkbox),
+);
 
 void main() {
-  testWidgets('has Today and Scheduled tabs, starting on Today',
-      (tester) async {
+  testWidgets('has Today and Scheduled tabs, starting on Today', (
+    tester,
+  ) async {
     await pumpTodo(tester, savedTasks(open: 1, scheduled: 1));
 
     expect(find.widgetWithText(Tab, 'Today'), findsOneWidget);
@@ -80,8 +86,9 @@ void main() {
     expect(find.text('Fresh task'), findsNothing);
   });
 
-  testWidgets('once Today holds 10 open tasks, new ones go to Scheduled',
-      (tester) async {
+  testWidgets('once Today holds 10 open tasks, new ones go to Scheduled', (
+    tester,
+  ) async {
     await pumpTodo(tester, savedTasks(open: maxTodayTasks));
 
     await addTask(tester, 'Overflow task');
@@ -100,18 +107,20 @@ void main() {
     expect(find.text('Tenth open task'), findsOneWidget); // still in Today
   });
 
-  testWidgets('Move to Today is disabled while Today is full',
-      (tester) async {
+  testWidgets('Move to Today is disabled while Today is full', (tester) async {
     await pumpTodo(tester, savedTasks(open: maxTodayTasks, scheduled: 1));
     await openTab(tester, 'Scheduled');
 
     expect(moveButtons(tester).single.onPressed, isNull);
-    expect(find.text('Today is full. Complete a task to free a slot.'),
-        findsOneWidget);
+    expect(
+      find.text('Today is full. Complete a task to free a slot.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('completing a Today task lets a Scheduled task move up',
-      (tester) async {
+  testWidgets('completing a Today task lets a Scheduled task move up', (
+    tester,
+  ) async {
     await pumpTodo(tester, savedTasks(open: maxTodayTasks, scheduled: 2));
 
     // finish one task in Today
@@ -136,15 +145,18 @@ void main() {
     expect(find.text('Later 1'), findsOneWidget);
   });
 
-  testWidgets('a finished task cannot be re-opened while Today is full',
-      (tester) async {
+  testWidgets('a finished task cannot be re-opened while Today is full', (
+    tester,
+  ) async {
     await pumpTodo(tester, savedTasks(open: maxTodayTasks, done: 1));
 
     await tester.tap(checkboxOf('Done 1'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Today is full. Complete another task first.'),
-        findsOneWidget);
+    expect(
+      find.text('Today is full. Complete another task first.'),
+      findsOneWidget,
+    );
     expect(tester.widget<Checkbox>(checkboxOf('Done 1')).value, isTrue);
   });
 
@@ -155,7 +167,7 @@ void main() {
     await tester.tap(find.text('Move to Today'));
     await tester.pumpAndSettle();
 
-    final saved = await TaskStore.load();
+    final saved = await const TaskStore().load();
     expect(saved.firstWhere((t) => t.title == 'Later 1').inToday, isTrue);
   });
 }

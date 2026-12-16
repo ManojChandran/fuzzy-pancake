@@ -1,0 +1,200 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/models/eisenhower_quadrant.dart';
+import 'package:hello_world/services/ai_protocol.dart';
+
+String reflectReply(String quadrant, {String? target, bool marker = true}) => [
+  'Because of X.',
+  '[QUADRANT]$quadrant[/QUADRANT]',
+  if (target != null) '[TARGET]$target[/TARGET]',
+  if (marker) AiMarker.reflected.text,
+].join('\n');
+
+void main() {
+  // "Today" for every Reflect test: Tue 3 Jun 2031, 10:00
+  final now = DateTime(2031, 6, 3, 10, 0);
+
+  group('parseReflect', () {
+    test('Do with a date and time', () {
+      final o = AiProtocol.parseReflect(
+        reflectReply('Do', target: '2031-06-04T14:00'),
+        now: now,
+      )!;
+      expect(o.quadrant, EisenhowerQuadrant.doNow);
+      expect(o.target, DateTime(2031, 6, 4, 14, 0));
+      expect(o.targetHasTime, isTrue);
+    });
+
+    test('Schedule with a date only has no time of day', () {
+      final o = AiProtocol.parseReflect(
+        reflectReply('Schedule', target: '2031-06-10'),
+        now: now,
+      )!;
+      expect(o.quadrant, EisenhowerQuadrant.schedule);
+      expect(o.target, DateTime(2031, 6, 10));
+      expect(o.targetHasTime, isFalse);
+    });
+
+    test('a target earlier today is still valid', () {
+      final o = AiProtocol.parseReflect(
+        reflectReply('Do', target: '2031-06-03T08:00'),
+        now: now,
+      );
+      expect(o, isNotNull);
+    });
+
+    test('Do or Schedule without a target is not complete', () {
+      expect(AiProtocol.parseReflect(reflectReply('Do'), now: now), isNull);
+      expect(
+        AiProtocol.parseReflect(reflectReply('Schedule'), now: now),
+        isNull,
+      );
+    });
+
+    test('a target in the past is not accepted', () {
+      expect(
+        AiProtocol.parseReflect(
+          reflectReply('Do', target: '2031-06-02'),
+          now: now,
+        ),
+        isNull,
+      );
+    });
+
+    test('an unreadable target is not accepted', () {
+      expect(
+        AiProtocol.parseReflect(
+          reflectReply('Do', target: 'next friday'),
+          now: now,
+        ),
+        isNull,
+      );
+    });
+
+    test('Delegate may have a follow-up date but does not need one', () {
+      final withDate = AiProtocol.parseReflect(
+        reflectReply('Delegate', target: '2031-06-06'),
+        now: now,
+      )!;
+      expect(withDate.target, DateTime(2031, 6, 6));
+      final without = AiProtocol.parseReflect(
+        reflectReply('Delegate'),
+        now: now,
+      )!;
+      expect(without.target, isNull);
+    });
+
+    test('Eliminate ignores any target', () {
+      final o = AiProtocol.parseReflect(
+        reflectReply('Eliminate', target: '2031-06-06'),
+        now: now,
+      )!;
+      expect(o.quadrant, EisenhowerQuadrant.eliminate);
+      expect(o.target, isNull);
+    });
+
+    test('not complete without the marker or with an unknown quadrant', () {
+      expect(
+        AiProtocol.parseReflect(
+          reflectReply('Do', target: '2031-06-04', marker: false),
+          now: now,
+        ),
+        isNull,
+      );
+      expect(
+        AiProtocol.parseReflect(
+          reflectReply('Maybe', target: '2031-06-04'),
+          now: now,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('completion marker position', () {
+    test('a marker mentioned inside a sentence does not finish the stage', () {
+      expect(
+        AiProtocol.parseClarify("I won't add [CLARIFIED] until I know more."),
+        isNull,
+      );
+    });
+
+    test('a marker that is not on the last line does not finish the stage', () {
+      expect(
+        AiProtocol.parseClarify('[CLARIFIED]\nOne more question?'),
+        isNull,
+      );
+    });
+
+    test('a marker on the last line finishes it, trailing space or not', () {
+      expect(AiProtocol.parseClarify('Done.\n[CLARIFIED]'), isNotNull);
+      expect(AiProtocol.parseClarify('Done.\n  [CLARIFIED]  \n\n'), isNotNull);
+    });
+
+    test('a marker for a different stage does not finish this one', () {
+      expect(AiProtocol.parseClarify('Done.\n[ORGANIZED]'), isNull);
+      expect(AiProtocol.parseOrganize('Done.\n[CLARIFIED]'), isNull);
+    });
+  });
+
+  group('parseClarify and parseOrganize', () {
+    test('Clarify reads the description', () {
+      final o = AiProtocol.parseClarify(
+        '[DESC]Call the accountant.[/DESC]\nGreat!\n[CLARIFIED]',
+      )!;
+      expect(o.description, 'Call the accountant.');
+    });
+
+    test('Clarify still finishes when the description is missing', () {
+      expect(AiProtocol.parseClarify('Great!\n[CLARIFIED]')!.description, '');
+    });
+
+    test('Organize reads next action, dependencies and priority', () {
+      final o = AiProtocol.parseOrganize(
+        '[NEXT_ACTION]Book a call[/NEXT_ACTION]\n'
+        '[DEPENDENCIES]Invoice list[/DEPENDENCIES]\n'
+        '[PRIORITY]High[/PRIORITY]\n'
+        'All set.\n[ORGANIZED]',
+      )!;
+      expect(o.nextAction, 'Book a call');
+      expect(o.dependencies, 'Invoice list');
+      expect(o.priority, 'High');
+    });
+  });
+
+  group('displayText', () {
+    test('removes every tag and marker and trims', () {
+      final text = AiProtocol.displayText(
+        '[DESC]hidden[/DESC]\n'
+        '[NEXT_ACTION]a[/NEXT_ACTION][DEPENDENCIES]b[/DEPENDENCIES]\n'
+        '[PRIORITY]c[/PRIORITY][QUADRANT]Do[/QUADRANT]'
+        '[TARGET]2031-01-01[/TARGET]\nShown.\n[REFLECTED]',
+      );
+      expect(text, 'Shown.');
+    });
+
+    test('leaves ordinary text and brackets alone', () {
+      expect(AiProtocol.displayText('Pick [A] or [B].'), 'Pick [A] or [B].');
+    });
+  });
+
+  group('neutralize', () {
+    test('defuses tags and markers typed by the user', () {
+      final text = AiProtocol.neutralize(
+        'x [CLARIFIED] y [DESC]z[/DESC] [REFLECTED] [TARGET]',
+      );
+      expect(text, 'x (CLARIFIED) y (DESC)z(/DESC) (REFLECTED) (TARGET)');
+    });
+
+    test('a neutralized reply can no longer finish a stage', () {
+      final text = AiProtocol.neutralize('[CLARIFIED]');
+      expect(AiProtocol.parseClarify(text), isNull);
+    });
+
+    test('leaves everything else as it was', () {
+      expect(
+        AiProtocol.neutralize('Buy milk [today] (maybe)'),
+        'Buy milk [today] (maybe)',
+      );
+    });
+  });
+}

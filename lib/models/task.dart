@@ -1,0 +1,186 @@
+import 'package:intl/intl.dart';
+
+import 'ai_outcomes.dart';
+import 'eisenhower_quadrant.dart';
+import 'gtd_stage.dart';
+import 'task_comment.dart';
+
+/// A to-do item and the rules for how it moves through the GTD stages.
+///
+/// The stage can only change through [markClarified], [markOrganized] and
+/// [markReflected]. Each moves the task exactly one step forward and refuses
+/// to run in any other stage, so a task can never go backwards.
+class Task {
+  Task({required this.title, DateTime? createdAt})
+    : createdAt = createdAt ?? DateTime.now();
+
+  /// Longest title the user can enter.
+  static const maxTitleLength = 100;
+
+  /// Tolerant of missing or unknown fields so older saved data keeps loading.
+  factory Task.fromJson(Map<String, dynamic> json) {
+    final task =
+        Task(
+            title: _string(json['title']),
+            createdAt: DateTime.tryParse(_string(json['createdAt'])),
+          )
+          ..isDone = json['isDone'] == true
+          .._stage = _stageFrom(json['stage'])
+          ..description = _string(json['description'])
+          ..nextAction = _string(json['nextAction'])
+          ..dependencies = _string(json['dependencies'])
+          ..priority = _string(json['priority'])
+          ..eisenhowerQuadrant = _quadrantFrom(json['quadrant'])
+          ..targetAt = DateTime.tryParse(_string(json['targetAt']))
+          ..targetHasTime = json['targetHasTime'] == true
+          ..inToday = json['inToday'] != false;
+    task.clarifyComments.addAll(_commentsFrom(json['clarifyComments']));
+    task.organizeComments.addAll(_commentsFrom(json['organizeComments']));
+    task.reflectComments.addAll(_commentsFrom(json['reflectComments']));
+    return task;
+  }
+
+  String title;
+  bool isDone = false;
+
+  /// Set by the Clarify conversation.
+  String description = '';
+
+  /// Set by the Organize conversation.
+  String nextAction = '';
+  String dependencies = '';
+  String priority = '';
+
+  /// Set by the Reflect conversation.
+  EisenhowerQuadrant? eisenhowerQuadrant;
+
+  /// When the user plans to do, or follow up on, the task.
+  DateTime? targetAt;
+  bool targetHasTime = false;
+
+  /// Which tab the task lives in. See [TaskBoard] for the capacity rules.
+  bool inToday = true;
+
+  GtdStage _stage = GtdStage.capture;
+  GtdStage get stage => _stage;
+
+  final DateTime createdAt;
+  final List<TaskComment> clarifyComments = [];
+  final List<TaskComment> organizeComments = [];
+  final List<TaskComment> reflectComments = [];
+
+  /// Capture → Clarify. Returns false and changes nothing in any other stage.
+  bool markClarified(ClarifyOutcome outcome) {
+    if (_stage != GtdStage.capture) return false;
+    description = outcome.description;
+    _stage = GtdStage.clarify;
+    return true;
+  }
+
+  /// Clarify → Organize. Returns false and changes nothing in any other stage.
+  bool markOrganized(OrganizeOutcome outcome) {
+    if (_stage != GtdStage.clarify) return false;
+    nextAction = outcome.nextAction;
+    dependencies = outcome.dependencies;
+    priority = outcome.priority;
+    _stage = GtdStage.organize;
+    return true;
+  }
+
+  /// Organize → Engage (Do, Schedule) or Reflect (Delegate, Eliminate, which
+  /// are finished here). Returns false and changes nothing in any other stage.
+  bool markReflected(ReflectOutcome outcome) {
+    if (_stage != GtdStage.organize) return false;
+    eisenhowerQuadrant = outcome.quadrant;
+    targetAt = outcome.target;
+    targetHasTime = outcome.targetHasTime;
+    if (outcome.quadrant.movesToEngage) {
+      _stage = GtdStage.engage;
+    } else {
+      _stage = GtdStage.reflect;
+      isDone = true;
+    }
+    return true;
+  }
+
+  /// All comments across all conversations, for the comment count badge.
+  List<TaskComment> get allComments => [
+    ...clarifyComments,
+    ...organizeComments,
+    ...reflectComments,
+  ];
+
+  /// e.g. "Today · 2:00 PM", "Tomorrow", "Fri, Jun 6". Empty when not set.
+  String get targetLabel {
+    final target = targetAt;
+    if (target == null) return '';
+    final day = _dayLabel(target, DateTime.now());
+    return targetHasTime
+        ? '$day · ${DateFormat('h:mm a').format(target)}'
+        : day;
+  }
+
+  /// When the task was created, e.g. "Today at 3:48 PM".
+  String get formattedDate {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(createdAt.year, createdAt.month, createdAt.day);
+    final time = DateFormat('h:mm a').format(createdAt);
+    if (day == today) return 'Today at $time';
+    if (day == today.subtract(const Duration(days: 1))) {
+      return 'Yesterday at $time';
+    }
+    return '${DateFormat('MMM d, yyyy').format(createdAt)} at $time';
+  }
+
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'isDone': isDone,
+    'stage': _stage.name,
+    'description': description,
+    'nextAction': nextAction,
+    'dependencies': dependencies,
+    'priority': priority,
+    'quadrant': eisenhowerQuadrant?.name,
+    'targetAt': targetAt?.toIso8601String(),
+    'targetHasTime': targetHasTime,
+    'inToday': inToday,
+    'createdAt': createdAt.toIso8601String(),
+    'clarifyComments': _commentsToJson(clarifyComments),
+    'organizeComments': _commentsToJson(organizeComments),
+    'reflectComments': _commentsToJson(reflectComments),
+  };
+}
+
+String _string(Object? value) => value is String ? value : '';
+
+GtdStage _stageFrom(Object? name) => GtdStage.values.firstWhere(
+  (stage) => stage.name == name,
+  orElse: () => GtdStage.capture,
+);
+
+EisenhowerQuadrant? _quadrantFrom(Object? name) =>
+    EisenhowerQuadrant.values.where((q) => q.name == name).firstOrNull;
+
+List<TaskComment> _commentsFrom(Object? raw) {
+  if (raw is! List) return [];
+  return raw
+      .whereType<Map<String, dynamic>>()
+      .map(TaskComment.fromJson)
+      .toList();
+}
+
+List<Map<String, dynamic>> _commentsToJson(List<TaskComment> comments) =>
+    comments.map((c) => c.toJson()).toList();
+
+String _dayLabel(DateTime date, DateTime now) {
+  final days = DateTime.utc(
+    date.year,
+    date.month,
+    date.day,
+  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  if (days == 0) return 'Today';
+  if (days == 1) return 'Tomorrow';
+  final pattern = date.year == now.year ? 'EEE, MMM d' : 'EEE, MMM d, yyyy';
+  return DateFormat(pattern).format(date);
+}
