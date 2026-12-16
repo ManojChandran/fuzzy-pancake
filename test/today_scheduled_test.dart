@@ -6,6 +6,7 @@ import 'package:hello_world/models/task_board.dart';
 import 'package:hello_world/pages/todo_page.dart';
 import 'package:hello_world/services/task_store.dart';
 import 'package:hello_world/theme/app_theme.dart';
+import 'package:hello_world/widgets/task_checkbox.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Builds saved tasks: [open] open + [done] completed tasks in Today, and
@@ -57,7 +58,7 @@ List<ButtonStyleButton> moveButtons(WidgetTester tester) => tester
 
 Finder checkboxOf(String title) => find.descendant(
   of: find.ancestor(of: find.text(title), matching: find.byType(Card)),
-  matching: find.byType(Checkbox),
+  matching: find.byType(TaskCheckbox),
 );
 
 void main() {
@@ -157,7 +158,7 @@ void main() {
       find.text('Today is full. Complete another task first.'),
       findsOneWidget,
     );
-    expect(tester.widget<Checkbox>(checkboxOf('Done 1')).value, isTrue);
+    expect(tester.widget<TaskCheckbox>(checkboxOf('Done 1')).done, isTrue);
   });
 
   testWidgets('the move is saved', (tester) async {

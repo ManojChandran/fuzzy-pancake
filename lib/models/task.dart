@@ -120,17 +120,16 @@ class Task {
         : day;
   }
 
-  /// When the task was created, e.g. "Today at 3:48 PM".
-  String get formattedDate {
+  /// When the task was created: just the time for today ("3:58 PM"),
+  /// the date and time for any other day ("Dec 10, 3:58 PM").
+  String get createdLabel {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(createdAt.year, createdAt.month, createdAt.day);
-    final time = DateFormat('h:mm a').format(createdAt);
-    if (day == today) return 'Today at $time';
-    if (day == today.subtract(const Duration(days: 1))) {
-      return 'Yesterday at $time';
-    }
-    return '${DateFormat('MMM d, yyyy').format(createdAt)} at $time';
+    final sameDay =
+        createdAt.year == now.year &&
+        createdAt.month == now.month &&
+        createdAt.day == now.day;
+    final pattern = sameDay ? 'h:mm a' : 'MMM d, h:mm a';
+    return DateFormat(pattern).format(createdAt);
   }
 
   Map<String, dynamic> toJson() => {

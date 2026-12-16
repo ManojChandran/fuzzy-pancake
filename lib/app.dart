@@ -17,7 +17,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Todo App',
+      title: "Let's do",
       theme: buildAppTheme(),
       home: TodoPage(store: store, coach: coach),
     );

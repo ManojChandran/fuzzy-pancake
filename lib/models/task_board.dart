@@ -3,6 +3,17 @@ import 'task.dart';
 /// How many open (not completed) tasks Today can hold.
 const int maxTodayTasks = 10;
 
+/// How much of Today is done.
+class TodayProgress {
+  const TodayProgress({required this.completed, required this.total});
+
+  final int completed;
+  final int total;
+
+  double get fraction => total == 0 ? 0 : completed / total;
+  int get percent => (fraction * 100).round();
+}
+
 /// All tasks, and the rules for which tab each one lives in.
 ///
 /// Completed tasks do not use up a Today slot, so finishing a task frees one.
@@ -14,6 +25,14 @@ class TaskBoard {
   List<Task> get all => List.unmodifiable(_tasks);
   List<Task> get today => _tasks.where((t) => t.inToday).toList();
   List<Task> get scheduled => _tasks.where((t) => !t.inToday).toList();
+
+  TodayProgress get todayProgress {
+    final tasks = today;
+    return TodayProgress(
+      completed: tasks.where((t) => t.isDone).length,
+      total: tasks.length,
+    );
+  }
 
   int get openTodayCount => _tasks.where((t) => t.inToday && !t.isDone).length;
   int get freeTodaySlots => maxTodayTasks - openTodayCount;

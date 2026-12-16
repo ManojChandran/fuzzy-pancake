@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 
+import '../models/gtd_stage.dart';
 import '../models/task.dart';
 import '../models/task_comment.dart';
 import '../services/ai_protocol.dart';
 import '../services/chat_model.dart';
+import '../theme/app_spacing.dart';
 import '../widgets/chat_banners.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input_bar.dart';
-import '../widgets/stage_chip.dart';
+import '../widgets/page_header.dart';
+import '../widgets/stage_strip.dart';
 
 /// How one AI conversation works: how to ask, how to read the reply, and how
 /// to apply the result to the task. [T] is what the conversation produces.
 class AiSession<T> {
   const AiSession({
     required this.title,
+    required this.stage,
     required this.completionText,
     required this.comments,
     required this.ask,
@@ -24,6 +28,9 @@ class AiSession<T> {
   });
 
   final String title;
+
+  /// The stage this conversation works on, shown under the header.
+  final GtdStage stage;
   final String completionText;
   final List<TaskComment> comments;
 
@@ -138,50 +145,30 @@ class _AiChatPageState<T> extends State<AiChatPage<T>> {
   Widget build(BuildContext context) {
     final finished = _session.isFinished();
     return Scaffold(
-      appBar: _appBar(context),
-      body: Column(
-        children: [
-          if (finished) ...[
-            CompletionBanner(text: _session.completionText),
-            _session.summary(),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            PageHeader(title: _session.title, subtitle: widget.task.title),
+            StageStrip(stage: _session.stage),
+            if (finished) ...[
+              CompletionBanner(text: _session.completionText),
+              _session.summary(),
+            ],
+            Expanded(child: _thread()),
+            if (_loading) const TypingIndicator(),
+            if (_error != null) ErrorBanner(message: _error!, onRetry: _askAi),
+            if (finished)
+              const _BackToTasksButton()
+            else
+              ChatInputBar(
+                controller: _input,
+                sending: _loading,
+                onSend: _sendReply,
+              ),
           ],
-          Expanded(child: _thread()),
-          if (_loading) const TypingIndicator(),
-          if (_error != null) ErrorBanner(message: _error!, onRetry: _askAi),
-          if (finished)
-            const _BackToTasksButton()
-          else
-            ChatInputBar(
-              controller: _input,
-              sending: _loading,
-              onSend: _sendReply,
-            ),
-        ],
-      ),
-    );
-  }
-
-  PreferredSizeWidget _appBar(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return AppBar(
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_session.title, style: const TextStyle(fontSize: 16)),
-          Text(
-            widget.task.title,
-            style: TextStyle(fontSize: 12, color: muted),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: Center(child: StageBadge(stage: widget.task.stage)),
         ),
-      ],
+      ),
     );
   }
 
@@ -192,7 +179,7 @@ class _AiChatPageState<T> extends State<AiChatPage<T>> {
     }
     return ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.pageMargin),
       itemCount: comments.length,
       itemBuilder: (_, index) => ChatBubble(comment: comments[index]),
     );

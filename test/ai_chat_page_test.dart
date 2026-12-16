@@ -201,7 +201,7 @@ void main() {
         },
       ]);
 
-      await tapAndSettle(tester, find.byIcon(Icons.chat_bubble_outline));
+      await tapAndSettle(tester, find.byIcon(Icons.chat_bubble));
 
       expect(find.text('Reflect on Task'), findsOneWidget);
       expect(find.text('Placed in Do.'), findsOneWidget);

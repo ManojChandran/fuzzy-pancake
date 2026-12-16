@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
 import '../theme/pill_input.dart';
+import 'dock_bar.dart';
 
 /// The reply box at the bottom of an AI conversation.
 class ChatInputBar extends StatelessWidget {
@@ -23,38 +23,20 @@ class ChatInputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-      decoration: const BoxDecoration(
-        color: AppColors.canvas,
-        border: Border(top: BorderSide(color: AppColors.hairline)),
-      ),
-      child: Row(
-        children: [
-          Expanded(child: _field()),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: sending ? null : onSend,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.all(14),
-              shape: const CircleBorder(),
-            ),
-            child: const Icon(Icons.send, size: 20),
-          ),
-        ],
+    return DockBar(
+      actionIcon: Icons.send,
+      actionTooltip: 'Send reply',
+      onAction: sending ? null : onSend,
+      field: TextField(
+        controller: controller,
+        onSubmitted: (_) => onSend(),
+        maxLines: null,
+        maxLength: maxReplyLength,
+        decoration: pillInputDecoration(
+          Theme.of(context).colorScheme,
+          hintText: 'Reply to AI…',
+        ),
       ),
     );
   }
-
-  Widget _field() => TextField(
-    controller: controller,
-    onSubmitted: (_) => onSend(),
-    maxLines: null,
-    maxLength: maxReplyLength,
-    decoration: pillInputDecoration(
-      hintText: 'Reply to AI…',
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      dense: true,
-    ),
-  );
 }

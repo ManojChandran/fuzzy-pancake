@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 
 /// Tells the user whether a Scheduled task can be moved to Today right now.
 class SlotBanner extends StatelessWidget {
@@ -12,24 +13,33 @@ class SlotBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: _hasSlot ? AppColors.fill : AppColors.brandSoft,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            _icon(Theme.of(context).colorScheme),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(_message, style: const TextStyle(fontSize: 13)),
+    final scheme = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.gutterMd,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: _hasSlot
+            ? scheme.surfaceContainerLow
+            : context.extraColors.surfaceVariant,
+        borderRadius: BorderRadius.circular(AppRadius.base),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          _icon(scheme),
+          const SizedBox(width: AppSpacing.gutterSm),
+          Expanded(
+            child: Text(
+              _message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -37,7 +47,7 @@ class SlotBanner extends StatelessWidget {
   Widget _icon(ColorScheme scheme) => Icon(
     _hasSlot ? Icons.check_circle_outline : Icons.lock_outline,
     size: 18,
-    color: _hasSlot ? scheme.onSurfaceVariant : AppColors.brand,
+    color: _hasSlot ? scheme.onSurfaceVariant : scheme.primary,
   );
 
   String get _message {

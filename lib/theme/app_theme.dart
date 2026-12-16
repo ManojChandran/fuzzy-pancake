@@ -1,100 +1,69 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_spacing.dart';
+import 'app_text.dart';
 
-ThemeData buildAppTheme() => ThemeData(
-  useMaterial3: true,
-  colorScheme: _colorScheme,
-  scaffoldBackgroundColor: AppColors.canvas,
-  appBarTheme: _appBarTheme,
-  cardTheme: _cardTheme(),
-  dividerTheme: const DividerThemeData(color: AppColors.hairline),
-  tabBarTheme: _tabBarTheme,
-  progressIndicatorTheme: const ProgressIndicatorThemeData(
-    color: AppColors.brand,
-    linearTrackColor: AppColors.fill,
-  ),
-  dialogTheme: _dialogTheme(),
-  bottomSheetTheme: const BottomSheetThemeData(
-    backgroundColor: Colors.white,
-    surfaceTintColor: Colors.transparent,
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(shape: _roundedShape(8)),
-  ),
-  inputDecorationTheme: _inputDecorationTheme(),
-);
+ThemeData buildAppTheme() {
+  const scheme = lightColorScheme;
+  final textTheme = buildTextTheme();
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    fontFamily: 'Lato',
+    textTheme: textTheme,
+    scaffoldBackgroundColor: scheme.surface,
+    extensions: const [AppExtraColors.light],
+    appBarTheme: _appBarTheme(scheme, textTheme),
+    cardTheme: _cardTheme(scheme),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
+      linearTrackColor: scheme.surfaceContainerHighest,
+    ),
+    dialogTheme: _dialogTheme(scheme),
+    inputDecorationTheme: _inputDecorationTheme(scheme),
+  );
+}
 
-const _colorScheme = ColorScheme.light(
-  primary: AppColors.brand,
-  onPrimary: Colors.white,
-  primaryContainer: AppColors.brandSoft,
-  onPrimaryContainer: AppColors.ink,
-  secondary: AppColors.inkMuted,
-  onSecondary: Colors.white,
-  secondaryContainer: AppColors.brandSoft,
-  onSecondaryContainer: AppColors.brand,
-  error: AppColors.priorityHigh,
-  onError: Colors.white,
-  surface: AppColors.canvas,
-  onSurface: AppColors.ink,
-  onSurfaceVariant: AppColors.inkMuted,
-  surfaceContainerHighest: AppColors.fill,
-  outline: Color(0xFFC9C4BE),
-  outlineVariant: AppColors.hairline,
-  inversePrimary: Color(0xFFFFADA4),
-);
-
-const _appBarTheme = AppBarTheme(
-  backgroundColor: AppColors.canvas,
-  foregroundColor: AppColors.ink,
+AppBarTheme _appBarTheme(ColorScheme scheme, TextTheme text) => AppBarTheme(
+  backgroundColor: scheme.surface,
+  foregroundColor: scheme.onSurface,
   elevation: 0,
   scrolledUnderElevation: 0,
   surfaceTintColor: Colors.transparent,
   centerTitle: false,
-  titleTextStyle: TextStyle(
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
-    color: AppColors.ink,
-  ),
+  titleTextStyle: text.headlineMedium?.copyWith(color: scheme.onSurface),
 );
 
-const _tabBarTheme = TabBarThemeData(
-  labelColor: AppColors.brand,
-  unselectedLabelColor: AppColors.inkMuted,
-  indicatorColor: AppColors.brand,
-  dividerColor: AppColors.hairline,
-  labelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-  unselectedLabelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-);
-
-CardThemeData _cardTheme() => CardThemeData(
-  color: Colors.white,
+CardThemeData _cardTheme(ColorScheme scheme) => CardThemeData(
+  color: scheme.surfaceContainerLowest,
   elevation: 0,
+  margin: EdgeInsets.zero,
   surfaceTintColor: Colors.transparent,
   shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(10),
-    side: const BorderSide(color: AppColors.hairline),
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    side: BorderSide(color: scheme.outlineVariant),
   ),
 );
 
-DialogThemeData _dialogTheme() => DialogThemeData(
-  backgroundColor: Colors.white,
+DialogThemeData _dialogTheme(ColorScheme scheme) => DialogThemeData(
+  backgroundColor: scheme.surfaceContainerLowest,
   surfaceTintColor: Colors.transparent,
-  shape: _roundedShape(14),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadius.lg),
+  ),
 );
 
-InputDecorationTheme _inputDecorationTheme() => InputDecorationTheme(
-  border: _outline(AppColors.hairline),
-  enabledBorder: _outline(AppColors.hairline),
-  focusedBorder: _outline(AppColors.brand, width: 1.5),
-);
-
-RoundedRectangleBorder _roundedShape(double radius) =>
-    RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+InputDecorationTheme _inputDecorationTheme(ColorScheme scheme) =>
+    InputDecorationTheme(
+      border: _outline(scheme.outlineVariant),
+      enabledBorder: _outline(scheme.outlineVariant),
+      focusedBorder: _outline(scheme.primary, width: 1.5),
+    );
 
 OutlineInputBorder _outline(Color color, {double width = 1}) =>
     OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.base),
       borderSide: BorderSide(color: color, width: width),
     );

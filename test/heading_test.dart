@@ -5,19 +5,20 @@ import 'package:hello_world/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('heading is "ToDo: dd/MM/yyyy" with zero-padded day and month', () {
-    expect(todoHeading(DateTime(2031, 6, 3)), 'ToDo: 03/06/2031');
-    expect(todoHeading(DateTime(2030, 12, 10)), 'ToDo: 10/12/2030');
-    expect(todoHeading(DateTime(2030, 1, 31)), 'ToDo: 31/01/2030');
+  test('the date under the title is "Weekday, Mon day"', () {
+    expect(todayDateLabel(DateTime(2026, 12, 16)), 'Wednesday, Dec 16');
+    expect(todayDateLabel(DateTime(2031, 6, 3)), 'Tuesday, Jun 3');
   });
 
-  testWidgets('the app bar shows the heading for today', (tester) async {
+  testWidgets('the header shows "Today" and the date', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(theme: buildAppTheme(), home: const TodoPage()),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(todoHeading()), findsOneWidget);
+    expect(find.text(todayDateLabel()), findsOneWidget);
+    // The title and the "Today" tab both say Today.
+    expect(find.text('Today'), findsNWidgets(2));
   });
 }

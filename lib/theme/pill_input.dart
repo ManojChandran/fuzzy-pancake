@@ -1,28 +1,31 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import 'app_spacing.dart';
 
-/// A borderless, rounded, filled text field style used by the add-task bar
-/// and the AI chat reply box.
-InputDecoration pillInputDecoration({
+/// A rounded text field style for the capture dock and the AI reply box:
+/// soft fill, thin border that turns to the brand colour when focused.
+InputDecoration pillInputDecoration(
+  ColorScheme scheme, {
   required String hintText,
-  required EdgeInsets contentPadding,
-  bool dense = false,
 }) {
-  final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(24),
-    borderSide: BorderSide.none,
-  );
   return InputDecoration(
     hintText: hintText,
+    hintStyle: TextStyle(color: scheme.onSurfaceVariant),
     counterText: '',
     filled: true,
-    fillColor: AppColors.fill,
-    border: border,
-    enabledBorder: border,
-    disabledBorder: border,
-    focusedBorder: border,
-    contentPadding: contentPadding,
-    isDense: dense,
+    fillColor: scheme.surfaceContainerLow,
+    border: _border(scheme.outlineVariant),
+    enabledBorder: _border(scheme.outlineVariant),
+    focusedBorder: _border(scheme.primary),
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.gutterLg,
+      vertical: 10,
+    ),
+    isDense: true,
   );
 }
+
+OutlineInputBorder _border(Color color) => OutlineInputBorder(
+  borderRadius: BorderRadius.circular(AppRadius.full),
+  borderSide: BorderSide(color: color),
+);

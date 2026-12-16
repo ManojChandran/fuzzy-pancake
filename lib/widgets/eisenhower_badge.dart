@@ -11,7 +11,7 @@ class EisenhowerBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = quadrant.color;
+    final color = quadrant.color(Theme.of(context).colorScheme);
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 3),
       child: Container(

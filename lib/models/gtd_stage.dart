@@ -1,14 +1,41 @@
 /// The five Getting Things Done stages, in the order a task passes through.
 enum GtdStage {
-  capture(label: 'Capture', actionLabel: 'Clarify with AI'),
-  clarify(label: 'Clarify', actionLabel: 'Organize with AI'),
-  organize(label: 'Organize', actionLabel: 'Reflect with AI'),
-  reflect(label: 'Reflect', actionLabel: 'Reflect'),
-  engage(label: 'Engage', actionLabel: 'Engage');
+  capture(
+    label: 'Capture',
+    actionLabel: 'Clarify with AI',
+    meaning: 'Newly added, not yet processed',
+  ),
+  clarify(
+    label: 'Clarify',
+    actionLabel: 'Organize with AI',
+    meaning: 'Defining what needs to happen',
+  ),
+  organize(
+    label: 'Organize',
+    actionLabel: 'Reflect with AI',
+    meaning: 'Assigned a place and priority',
+  ),
+  reflect(
+    label: 'Reflect',
+    actionLabel: 'Reflect',
+    meaning: 'Placed in the Eisenhower matrix',
+  ),
+  engage(
+    label: 'Engage',
+    actionLabel: 'Engage',
+    meaning: 'Actively being worked on',
+  );
 
-  const GtdStage({required this.label, required this.actionLabel});
+  const GtdStage({
+    required this.label,
+    required this.actionLabel,
+    required this.meaning,
+  });
 
   final String label;
+
+  /// One line saying what the stage means.
+  final String meaning;
 
   /// Text for the chip when the next step is an AI conversation.
   final String actionLabel;

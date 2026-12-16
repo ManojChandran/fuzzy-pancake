@@ -30,8 +30,9 @@ class _QuadrantBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = quadrant.color;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
+    final color = quadrant.color(scheme);
+    final muted = scheme.onSurfaceVariant;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

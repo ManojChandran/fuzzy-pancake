@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 /// Says whether an API key is stored, and offers to remove it.
 class ApiKeyStatusCard extends StatelessWidget {
   const ApiKeyStatusCard({
@@ -21,7 +23,7 @@ class ApiKeyStatusCard extends StatelessWidget {
           children: [
             Icon(
               hasKey ? Icons.check_circle : Icons.cancel_outlined,
-              color: hasKey ? Colors.green : scheme.error,
+              color: hasKey ? context.extraColors.success : scheme.error,
             ),
             const SizedBox(width: 12),
             Text(
@@ -130,7 +132,7 @@ class ApiKeyHelpCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final muted = scheme.onSurfaceVariant;
     return Card(
-      color: scheme.surfaceContainerHighest,
+      color: scheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

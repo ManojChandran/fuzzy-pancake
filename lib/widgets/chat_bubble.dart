@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
-
 import '../models/task_comment.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 
-/// One message in an AI conversation, with an avatar and sender label.
+/// One message in an AI conversation: avatar, sender label and a bubble.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.comment});
+
+  static const _maxWidth = 272.0;
 
   final TaskComment comment;
 
@@ -13,18 +16,22 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.gutterLg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: _isUser
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
+        spacing: AppSpacing.gutterMd,
         children: [
-          if (!_isUser) ...[_Avatar(isUser: _isUser), const SizedBox(width: 8)],
+          if (!_isUser) const _Avatar(isUser: false),
           Flexible(
-            child: _Message(comment: comment, isUser: _isUser),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxWidth),
+              child: _Message(text: comment.text, isUser: _isUser),
+            ),
           ),
-          if (_isUser) ...[const SizedBox(width: 8), _Avatar(isUser: _isUser)],
+          if (_isUser) const _Avatar(isUser: true),
         ],
       ),
     );
@@ -38,78 +45,61 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      radius: 14,
-      backgroundColor: isUser
-          ? scheme.primaryContainer
-          : scheme.secondaryContainer,
+    final scheme = context.colors;
+    return Container(
+      width: 32,
+      height: 32,
+      margin: const EdgeInsets.only(top: AppSpacing.gutterXs),
+      decoration: BoxDecoration(
+        color: isUser ? scheme.primary : scheme.tertiaryContainer,
+        shape: BoxShape.circle,
+      ),
       child: Icon(
         isUser ? Icons.person : Icons.auto_awesome,
-        size: 14,
-        color: isUser ? scheme.onPrimaryContainer : scheme.onSecondaryContainer,
+        size: 17,
+        color: isUser ? scheme.onPrimary : scheme.onTertiaryContainer,
       ),
     );
   }
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.comment, required this.isUser});
-
-  final TaskComment comment;
-  final bool isUser;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: isUser
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
-      children: [
-        Text(
-          isUser ? 'You' : 'AI Coach',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        _Bubble(text: comment.text, isUser: isUser),
-      ],
-    );
-  }
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.text, required this.isUser});
+  const _Message({required this.text, required this.isUser});
 
   final String text;
   final bool isUser;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isUser
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(16),
-          topRight: const Radius.circular(16),
-          bottomLeft: Radius.circular(isUser ? 16 : 4),
-          bottomRight: Radius.circular(isUser ? 4 : 16),
+    final scheme = context.colors;
+    final theme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: isUser
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      spacing: AppSpacing.gutterXs,
+      children: [
+        Text(
+          isUser ? 'You' : 'AI Coach',
+          style: theme.labelMedium?.copyWith(
+            color: isUser ? scheme.onSurfaceVariant : scheme.tertiary,
+          ),
         ),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: isUser ? scheme.onPrimaryContainer : scheme.onSurface,
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isUser
+                ? scheme.surfaceContainer
+                : scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Text(
+            text,
+            style: theme.bodyMedium?.copyWith(color: scheme.onSurface),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

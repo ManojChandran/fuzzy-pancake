@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 
-/// The side menu opened from the hamburger icon.
+/// The side menu opened from the menu button.
 class TodoDrawer extends StatelessWidget {
   const TodoDrawer({super.key, required this.onOpenApiKey});
 
@@ -11,7 +12,7 @@ class TodoDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: context.colors.surface,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         child: Column(
@@ -39,15 +40,30 @@ class _DrawerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(20, 24, 20, 16),
-      child: Text(
-        'Todo',
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: AppColors.ink,
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageMargin,
+        AppSpacing.gutterXl,
+        AppSpacing.pageMargin,
+        AppSpacing.gutterLg,
+      ),
+      child: Row(
+        spacing: AppSpacing.gutterMd,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Transform.scale(
+              scale: 1.7,
+              child: Image.asset(
+                'assets/app_icon.png',
+                width: 44,
+                height: 44,
+                semanticLabel: 'OTO logo',
+              ),
+            ),
+          ),
+          Text("Let's do", style: Theme.of(context).textTheme.headlineMedium),
+        ],
       ),
     );
   }

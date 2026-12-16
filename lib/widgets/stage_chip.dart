@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/gtd_stage.dart';
+import '../theme/app_spacing.dart';
 import '../ui/stage_style.dart';
 
-/// Tinted chip on a task card showing the task's stage.
+/// Pill on a task card showing the task's stage.
 ///
 /// While an AI conversation can still move the task forward it shows the
 /// action ("Clarify with AI") and [onTap] starts it.
@@ -15,27 +16,62 @@ class StageChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final actionable = stage.isAiActionable;
+    return _StagePill(
+      stage: stage,
+      label: stage.isAiActionable ? stage.actionLabel : stage.label,
+      onTap: onTap,
+    );
+  }
+}
+
+/// Pill in a page header showing the task's current stage.
+class StageBadge extends StatelessWidget {
+  const StageBadge({super.key, required this.stage});
+
+  final GtdStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StagePill(stage: stage, label: stage.label);
+  }
+}
+
+class _StagePill extends StatelessWidget {
+  const _StagePill({required this.stage, required this.label, this.onTap});
+
+  final GtdStage stage;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = stage.colors(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: stage.color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.gutterMd,
+          vertical: 4,
         ),
-        child: _ChipContent(
-          icon: actionable ? Icons.auto_awesome : stage.icon,
-          label: actionable ? stage.actionLabel : stage.label,
-          color: stage.color,
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: colors.border == null
+              ? null
+              : Border.all(color: colors.border!),
+        ),
+        child: _PillContent(
+          icon: stage.icon,
+          label: label,
+          color: colors.foreground,
         ),
       ),
     );
   }
 }
 
-class _ChipContent extends StatelessWidget {
-  const _ChipContent({
+class _PillContent extends StatelessWidget {
+  const _PillContent({
     required this.icon,
     required this.label,
     required this.color,
@@ -50,50 +86,15 @@ class _ChipContent extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 4),
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 6),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 11,
-            color: color,
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: color),
         ),
       ],
-    );
-  }
-}
-
-/// Solid badge for a page header showing the task's current stage.
-class StageBadge extends StatelessWidget {
-  const StageBadge({super.key, required this.stage});
-
-  final GtdStage stage;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: stage.color,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(stage.icon, size: 12, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(
-            stage.label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

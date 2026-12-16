@@ -2,25 +2,59 @@ import 'package:flutter/material.dart';
 
 import '../models/eisenhower_quadrant.dart';
 import '../models/gtd_stage.dart';
+import '../theme/app_colors.dart';
 
-/// Icon and colour for each GTD stage. Kept out of the model so the model
+/// Colours of a stage pill: background, text and icon, and an optional border.
+class StageColors {
+  const StageColors({
+    required this.background,
+    required this.foreground,
+    this.border,
+  });
+
+  final Color background;
+  final Color foreground;
+  final Color? border;
+}
+
+/// Icon and colours for each GTD stage. Kept out of the model so the model
 /// has no Flutter dependency.
 extension GtdStageStyle on GtdStage {
   IconData get icon => switch (this) {
     GtdStage.capture => Icons.inbox_outlined,
-    GtdStage.clarify => Icons.help_outline,
-    GtdStage.organize => Icons.sort_outlined,
-    GtdStage.reflect => Icons.visibility_outlined,
+    GtdStage.clarify => Icons.auto_awesome_outlined,
+    GtdStage.organize => Icons.folder_open_outlined,
+    GtdStage.reflect => Icons.grid_view_outlined,
     GtdStage.engage => Icons.rocket_launch_outlined,
   };
 
-  Color get color => switch (this) {
-    GtdStage.capture => Colors.blueGrey.shade600,
-    GtdStage.clarify => Colors.orange.shade800,
-    GtdStage.organize => Colors.blue.shade700,
-    GtdStage.reflect => Colors.purple.shade600,
-    GtdStage.engage => Colors.green.shade700,
-  };
+  StageColors colors(BuildContext context) {
+    final scheme = context.colors;
+    final extra = context.extraColors;
+    return switch (this) {
+      GtdStage.capture => StageColors(
+        background: scheme.surfaceContainerHigh,
+        foreground: scheme.onSurface,
+        border: scheme.outlineVariant,
+      ),
+      GtdStage.clarify => StageColors(
+        background: scheme.tertiaryContainer,
+        foreground: scheme.onTertiaryContainer,
+      ),
+      GtdStage.organize => StageColors(
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      GtdStage.reflect => StageColors(
+        background: extra.surfaceVariant,
+        foreground: scheme.onSurfaceVariant,
+      ),
+      GtdStage.engage => StageColors(
+        background: extra.successContainer,
+        foreground: extra.onSuccessContainer,
+      ),
+    };
+  }
 }
 
 /// Icon and colour for each Eisenhower quadrant.
@@ -32,10 +66,10 @@ extension EisenhowerQuadrantStyle on EisenhowerQuadrant {
     EisenhowerQuadrant.eliminate => Icons.block_outlined,
   };
 
-  Color get color => switch (this) {
-    EisenhowerQuadrant.doNow => Colors.red.shade600,
-    EisenhowerQuadrant.schedule => Colors.blue.shade600,
-    EisenhowerQuadrant.delegate => Colors.amber.shade700,
-    EisenhowerQuadrant.eliminate => Colors.grey.shade600,
+  Color color(ColorScheme scheme) => switch (this) {
+    EisenhowerQuadrant.doNow => scheme.primary,
+    EisenhowerQuadrant.schedule => scheme.tertiary,
+    EisenhowerQuadrant.delegate => scheme.secondary,
+    EisenhowerQuadrant.eliminate => scheme.onSurfaceVariant,
   };
 }

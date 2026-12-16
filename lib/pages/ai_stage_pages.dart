@@ -29,6 +29,7 @@ class ClarifyPage extends StatelessWidget {
       onChanged: onChanged,
       session: AiSession<ClarifyOutcome>(
         title: 'Clarify Task',
+        stage: GtdStage.clarify,
         completionText: 'Task clarified — moved to Clarify stage.',
         comments: task.clarifyComments,
         ask: () => coach.clarify(task),
@@ -71,6 +72,7 @@ class OrganizePage extends StatelessWidget {
       onChanged: onChanged,
       session: AiSession<OrganizeOutcome>(
         title: 'Organize Task',
+        stage: GtdStage.organize,
         completionText: 'Task organised — moved to Organize stage.',
         comments: task.organizeComments,
         ask: () => coach.organize(task),
@@ -125,6 +127,7 @@ class ReflectPage extends StatelessWidget {
       onChanged: onChanged,
       session: AiSession<ReflectOutcome>(
         title: 'Reflect on Task',
+        stage: GtdStage.reflect,
         completionText: 'Reflection complete — quadrant and target set.',
         comments: task.reflectComments,
         ask: () => coach.reflect(task),
