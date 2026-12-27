@@ -3,33 +3,34 @@ enum EisenhowerQuadrant {
   doNow(
     label: 'Do',
     description: 'Urgent & Important — do this now',
-    movesToEngage: true,
+    needsTarget: true,
   ),
   schedule(
     label: 'Schedule',
     description: 'Not Urgent & Important — plan a time for it',
-    movesToEngage: true,
+    needsTarget: true,
   ),
   delegate(
     label: 'Delegate',
     description: 'Urgent & Not Important — hand it off',
-    movesToEngage: false,
+    needsTarget: false,
   ),
   eliminate(
     label: 'Eliminate',
     description: 'Not Urgent & Not Important — drop it',
-    movesToEngage: false,
+    needsTarget: false,
   );
 
   const EisenhowerQuadrant({
     required this.label,
     required this.description,
-    required this.movesToEngage,
+    required this.needsTarget,
   });
 
   final String label;
   final String description;
 
-  /// Only Do and Schedule continue to the Engage stage.
-  final bool movesToEngage;
+  /// Do and Schedule need a date to act on; Delegate may have a follow-up
+  /// date; Eliminate has none.
+  final bool needsTarget;
 }

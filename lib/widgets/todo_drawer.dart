@@ -5,9 +5,9 @@ import '../theme/app_spacing.dart';
 
 /// The side menu opened from the menu button.
 class TodoDrawer extends StatelessWidget {
-  const TodoDrawer({super.key, required this.onOpenApiKey});
+  const TodoDrawer({super.key, required this.onOpenSettings});
 
-  final VoidCallback onOpenApiKey;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -21,11 +21,11 @@ class TodoDrawer extends StatelessWidget {
             const _DrawerHeader(),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.key_outlined),
-              title: const Text('AI API Key'),
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
               onTap: () {
                 Navigator.pop(context); // close the drawer first
-                onOpenApiKey();
+                onOpenSettings();
               },
             ),
           ],

@@ -29,7 +29,7 @@ Every task follows the Getting Things Done (GTD) five-stage lifecycle. Each task
 | **Reflect** | Purple | Placed in the Eisenhower matrix (Do, Schedule, Delegate, Eliminate) and given a target date/time |
 | **Engage** | Green | Actively being worked on |
 
-Tasks start at Capture automatically. Engage is the final stage and cannot be advanced further.
+Tasks start at Capture automatically. Only the AI moves a task forward. Every task goes through Clarify, Organize and Reflect to Engage, whatever quadrant Reflect picks. A task can be marked complete only in the Engage stage.
 
 ## Constraints
 

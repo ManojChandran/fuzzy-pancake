@@ -14,6 +14,15 @@ class TodayProgress {
   int get percent => (fraction * 100).round();
 }
 
+/// Why a task cannot be completed or re-opened right now.
+enum DoneBlock {
+  /// The task has not reached the Engage stage yet.
+  stageNotReached,
+
+  /// Re-opening would need a Today slot and there is none.
+  todayFull,
+}
+
 /// All tasks, and the rules for which tab each one lives in.
 ///
 /// Completed tasks do not use up a Today slot, so finishing a task frees one.
@@ -61,11 +70,20 @@ class TaskBoard {
     return true;
   }
 
-  /// Re-opening a finished Today task takes a slot, so it needs one free.
-  bool canToggleDone(Task task) =>
-      !(task.isDone && task.inToday && !hasTodaySlot);
+  /// What stops [task] from being completed or re-opened, or null if nothing.
+  ///
+  /// Only a task in the Engage stage can be completed. Re-opening a finished
+  /// Today task takes a slot, so it needs one free.
+  DoneBlock? blockerFor(Task task) {
+    if (task.isDone) {
+      return task.inToday && !hasTodaySlot ? DoneBlock.todayFull : null;
+    }
+    return task.canComplete ? null : DoneBlock.stageNotReached;
+  }
 
-  /// Flips the done state. False when re-opening is not allowed.
+  bool canToggleDone(Task task) => blockerFor(task) == null;
+
+  /// Flips the done state. False when [blockerFor] says it is not allowed.
   bool toggleDone(Task task) {
     if (!canToggleDone(task)) return false;
     task.isDone = !task.isDone;

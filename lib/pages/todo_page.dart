@@ -8,6 +8,7 @@ import '../models/task.dart';
 import '../models/task_board.dart';
 import '../services/ai_coach.dart';
 import '../services/task_store.dart';
+import '../services/theme_controller.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/add_task_bar.dart';
 import '../widgets/edit_task_dialog.dart';
@@ -18,7 +19,7 @@ import '../widgets/task_list_view.dart';
 import '../widgets/today_header.dart';
 import '../widgets/todo_drawer.dart';
 import 'ai_stage_pages.dart';
-import 'api_key_page.dart';
+import 'settings_page.dart';
 import 'task_details_page.dart';
 
 /// The date under the "Today" title, e.g. "Wednesday, Dec 16".
@@ -27,12 +28,20 @@ String todayDateLabel([DateTime? now]) =>
 
 /// The main screen: a Today tab and a Scheduled tab.
 class TodoPage extends StatefulWidget {
-  const TodoPage({super.key, this.store = const TaskStore(), this.coach});
+  const TodoPage({
+    super.key,
+    this.store = const TaskStore(),
+    this.coach,
+    this.themeController,
+  });
 
   final TaskStore store;
 
   /// The AI coach. Defaults to one that talks to Gemini.
   final AiCoach? coach;
+
+  /// The chosen theme. Defaults to a private one, which only matters in tests.
+  final ThemeController? themeController;
 
   @override
   State<TodoPage> createState() => _TodoPageState();
@@ -42,6 +51,8 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   final _board = TaskBoard();
   final _addController = TextEditingController();
   late final AiCoach _coach = widget.coach ?? AiCoach.gemini();
+  late final ThemeController _theme =
+      widget.themeController ?? ThemeController();
   bool _loaded = false;
 
   @override
@@ -104,10 +115,16 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   }
 
   void _toggleDone(Task task) {
-    if (!_board.toggleDone(task)) {
-      _notify('Today is full. Complete another task first.');
+    final blocker = _board.blockerFor(task);
+    if (blocker != null) {
+      _notify(switch (blocker) {
+        DoneBlock.stageNotReached =>
+          'Take it through Clarify, Organize and Reflect with the AI first.',
+        DoneBlock.todayFull => 'Today is full. Complete another task first.',
+      });
       return;
     }
+    _board.toggleDone(task);
     _tasksChanged();
   }
 
@@ -200,10 +217,10 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     });
   }
 
-  void _openApiKeyPage() {
+  void _openSettings() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const ApiKeyPage()),
+      MaterialPageRoute(builder: (_) => SettingsPage(themeController: _theme)),
     );
   }
 
@@ -212,7 +229,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        drawer: TodoDrawer(onOpenApiKey: _openApiKeyPage),
+        drawer: TodoDrawer(onOpenSettings: _openSettings),
         body: SafeArea(
           bottom: false,
           child: Column(

@@ -4,8 +4,10 @@ import 'app_colors.dart';
 import 'app_spacing.dart';
 import 'app_text.dart';
 
-ThemeData buildAppTheme() {
-  const scheme = lightColorScheme;
+/// The app theme for [brightness]: the design's light or dark token set.
+ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
+  final dark = brightness == Brightness.dark;
+  final scheme = dark ? darkColorScheme : lightColorScheme;
   final textTheme = buildTextTheme();
   return ThemeData(
     useMaterial3: true,
@@ -13,7 +15,7 @@ ThemeData buildAppTheme() {
     fontFamily: 'Lato',
     textTheme: textTheme,
     scaffoldBackgroundColor: scheme.surface,
-    extensions: const [AppExtraColors.light],
+    extensions: [dark ? AppExtraColors.dark : AppExtraColors.light],
     appBarTheme: _appBarTheme(scheme, textTheme),
     cardTheme: _cardTheme(scheme),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),

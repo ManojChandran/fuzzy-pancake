@@ -6,17 +6,13 @@ import 'package:hello_world/models/task_board.dart';
 /// [scheduled] tasks waiting in Scheduled. Finished tasks are added first so
 /// a full Today never pushes them out to Scheduled.
 TaskBoard boardWith({int open = 0, int done = 0, int scheduled = 0}) {
-  final board = TaskBoard();
-  for (var i = 0; i < done; i++) {
-    board.add('Done $i').isDone = true;
-  }
-  for (var i = 0; i < open; i++) {
-    board.add('Open $i');
-  }
-  for (var i = 0; i < scheduled; i++) {
-    board.add('Later $i').inToday = false;
-  }
-  return board;
+  Task engaged(String title) =>
+      Task.fromJson({'title': title, 'stage': 'engage'});
+  return TaskBoard([
+    for (var i = 0; i < done; i++) engaged('Done $i')..isDone = true,
+    for (var i = 0; i < open; i++) engaged('Open $i'),
+    for (var i = 0; i < scheduled; i++) engaged('Later $i')..inToday = false,
+  ]);
 }
 
 void main() {
@@ -95,6 +91,14 @@ void main() {
       expect(board.canToggleDone(finished), isFalse);
       expect(board.toggleDone(finished), isFalse);
       expect(finished.isDone, isTrue);
+    });
+
+    test('a task that has not reached Engage cannot be completed', () {
+      final board = TaskBoard([Task(title: 'Fresh')]);
+      final task = board.today.single;
+      expect(board.blockerFor(task), DoneBlock.stageNotReached);
+      expect(board.toggleDone(task), isFalse);
+      expect(task.isDone, isFalse);
     });
 
     test('a finished Scheduled task can always be re-opened', () {

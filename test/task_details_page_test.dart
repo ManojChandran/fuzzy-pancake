@@ -62,6 +62,19 @@ void main() {
     expect(find.text('Mark complete'), findsNothing);
   });
 
+  testWidgets('Mark complete is disabled until the task reaches Engage', (
+    tester,
+  ) async {
+    await _openDetails(tester, '{"title":"Buy groceries","stage":"clarify"}');
+    final button = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Mark complete'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   testWidgets('back returns to the list', (tester) async {
     await _openDetails(tester, _engaged);
     await tester.tap(find.byTooltip('Back'));

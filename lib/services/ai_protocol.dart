@@ -76,7 +76,7 @@ abstract final class AiProtocol {
     }
     final raw = _valueOf(reply, AiTag.target);
     final target = _futureDate(raw, now ?? DateTime.now());
-    if (target == null && quadrant.movesToEngage) return null;
+    if (target == null && quadrant.needsTarget) return null;
     return ReflectOutcome(
       quadrant: quadrant,
       target: target,

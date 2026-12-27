@@ -9,13 +9,14 @@ import 'package:hello_world/theme/app_theme.dart';
 import 'package:hello_world/widgets/task_checkbox.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Builds saved tasks: [open] open + [done] completed tasks in Today, and
+/// Builds saved tasks, all in the Engage stage so they can be completed: [open] open + [done] completed tasks in Today, and
 /// [scheduled] open tasks in Scheduled.
 String savedTasks({int open = 0, int done = 0, int scheduled = 0}) {
   final tasks = <Map<String, dynamic>>[
-    for (var i = 1; i <= open; i++) {'title': 'Open $i', 'inToday': true},
+    for (var i = 1; i <= open; i++)
+      {'title': 'Open $i', 'inToday': true, 'stage': 'engage'},
     for (var i = 1; i <= done; i++)
-      {'title': 'Done $i', 'inToday': true, 'isDone': true},
+      {'title': 'Done $i', 'inToday': true, 'isDone': true, 'stage': 'engage'},
     for (var i = 1; i <= scheduled; i++)
       {'title': 'Later $i', 'inToday': false},
   ];
@@ -159,6 +160,29 @@ void main() {
       findsOneWidget,
     );
     expect(tester.widget<TaskCheckbox>(checkboxOf('Done 1')).done, isTrue);
+  });
+
+  testWidgets('a task that has not reached Engage cannot be completed', (
+    tester,
+  ) async {
+    await pumpTodo(
+      tester,
+      jsonEncode([
+        {'title': 'Fresh', 'stage': 'capture'},
+        {'title': 'Midway', 'stage': 'organize'},
+      ]),
+    );
+    for (final title in ['Fresh', 'Midway']) {
+      await tester.tap(checkboxOf(title));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TaskCheckbox>(checkboxOf(title)).done, isFalse);
+    }
+    expect(
+      find.text(
+        'Take it through Clarify, Organize and Reflect with the AI first.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the move is saved', (tester) async {

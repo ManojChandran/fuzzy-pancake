@@ -51,7 +51,9 @@ class DetailsDock extends StatelessWidget {
                 ),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: onToggleDone,
+                  onPressed: task.isDone || task.canComplete
+                      ? onToggleDone
+                      : null,
                   icon: Icon(
                     task.isDone ? Icons.replay : Icons.check,
                     size: 18,

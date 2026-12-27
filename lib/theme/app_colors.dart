@@ -38,6 +38,44 @@ const lightColorScheme = ColorScheme(
   inversePrimary: Color(0xFFFFB4A6),
 );
 
+/// The dark colour scheme from the "Clarity Todo" design.
+const darkColorScheme = ColorScheme(
+  brightness: Brightness.dark,
+  primary: Color(0xFFFFB4A6),
+  onPrimary: Color(0xFF670600),
+  primaryContainer: Color(0xFFB83B28),
+  onPrimaryContainer: Color(0xFFFFDFD9),
+  secondary: Color(0xFFFFB4A6),
+  onSecondary: Color(0xFF551F16),
+  secondaryContainer: Color(0xFF74372C),
+  onSecondaryContainer: Color(0xFFF8A393),
+  tertiary: Color(0xFF82D0F8),
+  onTertiary: Color(0xFF003548),
+  tertiaryContainer: Color(0xFF006F93),
+  onTertiaryContainer: Color(0xFFC9EBFF),
+  error: Color(0xFFFFB4AB),
+  onError: Color(0xFF690005),
+  errorContainer: Color(0xFF93000A),
+  onErrorContainer: Color(0xFFFFDAD6),
+  surface: Color(0xFF161310),
+  onSurface: Color(0xFFE9E1DC),
+  surfaceDim: Color(0xFF161310),
+  surfaceBright: Color(0xFF3C3835),
+  surfaceContainerLowest: Color(0xFF100E0B),
+  surfaceContainerLow: Color(0xFF1E1B18),
+  surfaceContainer: Color(0xFF221F1C),
+  surfaceContainerHigh: Color(0xFF2D2926),
+  surfaceContainerHighest: Color(0xFF383431),
+  onSurfaceVariant: Color(0xFFE0BFB9),
+  outline: Color(0xFFA88A85),
+  outlineVariant: Color(0xFF59413D),
+  shadow: Color(0xFF000000),
+  scrim: Color(0xFF000000),
+  inverseSurface: Color(0xFFE9E1DC),
+  onInverseSurface: Color(0xFF33302C),
+  inversePrimary: Color(0xFFAC3321),
+);
+
 /// Colours from the design that Flutter's [ColorScheme] has no slot for:
 /// the green "success" set, and the peach surface-variant tone.
 class AppExtraColors extends ThemeExtension<AppExtraColors> {
@@ -55,6 +93,16 @@ class AppExtraColors extends ThemeExtension<AppExtraColors> {
     successContainer: Color(0xFFE2F3E9),
     onSuccessContainer: Color(0xFF114228),
     surfaceVariant: Color(0xFFFEDBD5),
+  );
+
+  /// The design gives no dark values for the green set; these keep the same
+  /// roles with enough contrast on the dark surfaces.
+  static const dark = AppExtraColors(
+    success: Color(0xFF7FD1A0),
+    onSuccess: Color(0xFF003919),
+    successContainer: Color(0xFF114228),
+    onSuccessContainer: Color(0xFFE2F3E9),
+    surfaceVariant: Color(0xFF59413D),
   );
 
   final Color success;

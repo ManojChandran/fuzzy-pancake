@@ -64,6 +64,10 @@ class Task {
   GtdStage _stage = GtdStage.capture;
   GtdStage get stage => _stage;
 
+  /// A task can only be finished once it has been through Clarify, Organize
+  /// and Reflect and reached Engage.
+  bool get canComplete => _stage == GtdStage.engage;
+
   final DateTime createdAt;
   final List<TaskComment> clarifyComments = [];
   final List<TaskComment> organizeComments = [];
@@ -87,19 +91,14 @@ class Task {
     return true;
   }
 
-  /// Organize → Engage (Do, Schedule) or Reflect (Delegate, Eliminate, which
-  /// are finished here). Returns false and changes nothing in any other stage.
+  /// Organize → Engage, whatever the quadrant. Returns false and changes
+  /// nothing in any other stage.
   bool markReflected(ReflectOutcome outcome) {
     if (_stage != GtdStage.organize) return false;
     eisenhowerQuadrant = outcome.quadrant;
     targetAt = outcome.target;
     targetHasTime = outcome.targetHasTime;
-    if (outcome.quadrant.movesToEngage) {
-      _stage = GtdStage.engage;
-    } else {
-      _stage = GtdStage.reflect;
-      isDone = true;
-    }
+    _stage = GtdStage.engage;
     return true;
   }
 
@@ -153,10 +152,14 @@ class Task {
 
 String _string(Object? value) => value is String ? value : '';
 
-GtdStage _stageFrom(Object? name) => GtdStage.values.firstWhere(
-  (stage) => stage.name == name,
-  orElse: () => GtdStage.capture,
-);
+/// Older versions finished Delegate and Eliminate tasks at Reflect. Those
+/// tasks now count as Engage, so they can be re-opened and finished again.
+GtdStage _stageFrom(Object? name) => name == GtdStage.reflect.name
+    ? GtdStage.engage
+    : GtdStage.values.firstWhere(
+        (stage) => stage.name == name,
+        orElse: () => GtdStage.capture,
+      );
 
 EisenhowerQuadrant? _quadrantFrom(Object? name) =>
     EisenhowerQuadrant.values.where((q) => q.name == name).firstOrNull;

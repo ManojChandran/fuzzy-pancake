@@ -49,34 +49,31 @@ void main() {
       expect(task.priority, 'High');
     });
 
-    for (final quadrant in [
-      EisenhowerQuadrant.doNow,
-      EisenhowerQuadrant.schedule,
-    ]) {
+    for (final quadrant in EisenhowerQuadrant.values) {
       test('${quadrant.label} goes on to Engage and stays open', () {
         final task = taskAt(GtdStage.organize);
-
         expect(task.markReflected(reflected(quadrant)), isTrue);
-
         expect(task.stage, GtdStage.engage);
         expect(task.isDone, isFalse);
-        expect(task.targetAt, DateTime(2031, 6, 4, 9));
+        expect(task.canComplete, isTrue);
       });
     }
 
-    for (final quadrant in [
-      EisenhowerQuadrant.delegate,
-      EisenhowerQuadrant.eliminate,
-    ]) {
-      test('${quadrant.label} stops at Reflect and is marked done', () {
-        final task = taskAt(GtdStage.organize);
+    test('only an Engage task can be completed', () {
+      for (final stage in [
+        GtdStage.capture,
+        GtdStage.clarify,
+        GtdStage.organize,
+      ]) {
+        expect(taskAt(stage).canComplete, isFalse, reason: stage.label);
+      }
+      expect(taskAt(GtdStage.engage).canComplete, isTrue);
+    });
 
-        expect(task.markReflected(reflected(quadrant)), isTrue);
-
-        expect(task.stage, GtdStage.reflect);
-        expect(task.isDone, isTrue);
-      });
-    }
+    test('a task saved at Reflect by an older version counts as Engage', () {
+      final task = Task.fromJson({'title': 'Old', 'stage': 'reflect'});
+      expect(task.stage, GtdStage.engage);
+    });
   });
 
   group('stages cannot be skipped', () {

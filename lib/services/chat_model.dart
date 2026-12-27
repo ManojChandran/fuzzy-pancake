@@ -56,7 +56,7 @@ class GeminiChatModel implements ChatModel {
     }
     if (key == null || key.isEmpty) {
       throw const GeminiException(
-        'No API key set. Add one from the menu under "AI API Key".',
+        'No API key set. Add one under Settings > AI API Key in the menu.',
       );
     }
     return key;
