@@ -199,7 +199,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
       coach: _coach,
       onChanged: _tasksChanged,
     ),
-    GtdStage.reflect || GtdStage.engage => ReflectPage(
+    GtdStage.reflect || GtdStage.engage || GtdStage.delegate => ReflectPage(
       task: task,
       coach: _coach,
       onChanged: _tasksChanged,

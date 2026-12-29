@@ -26,6 +26,7 @@ extension GtdStageStyle on GtdStage {
     GtdStage.organize => Icons.folder_open_outlined,
     GtdStage.reflect => Icons.grid_view_outlined,
     GtdStage.engage => Icons.rocket_launch_outlined,
+    GtdStage.delegate => Icons.group_outlined,
   };
 
   StageColors colors(BuildContext context) {
@@ -48,6 +49,11 @@ extension GtdStageStyle on GtdStage {
       GtdStage.reflect => StageColors(
         background: extra.surfaceVariant,
         foreground: scheme.onSurfaceVariant,
+      ),
+      GtdStage.delegate => StageColors(
+        background: scheme.primary.withValues(alpha: 0.12),
+        foreground: scheme.primary,
+        border: scheme.primary.withValues(alpha: 0.4),
       ),
       GtdStage.engage => StageColors(
         background: extra.successContainer,

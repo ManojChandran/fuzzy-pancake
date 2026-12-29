@@ -154,6 +154,24 @@ void main() {
       expect(backend.scheduled, isEmpty);
     });
 
+    test(
+      'a Delegate task gets no nudge: there is no next step for the AI',
+      () async {
+        final task = taskAt(GtdStage.organize, n: 1)
+          ..markReflected(
+            const ReflectOutcome(
+              quadrant: EisenhowerQuadrant.delegate,
+              target: null,
+              targetHasTime: false,
+              delegateTo: 'Priya',
+            ),
+          );
+        expect(task.stage, GtdStage.delegate);
+        await reminders.sync([task]);
+        expect(backend.scheduled, isEmpty);
+      },
+    );
+
     test('syncing again with nothing changed does nothing', () async {
       final task = taskAt(GtdStage.capture);
       await reminders.sync([task]);

@@ -49,6 +49,29 @@ void main() {
     }
   });
 
+  test('the Reflect prompt asks only for the name, contact and date', () {
+    final prompt = reflect();
+    expect(prompt, contains('whether someone else will do this task'));
+    expect(prompt, contains('ask only these three things'));
+    expect(prompt, contains("the person's name"));
+    expect(prompt, contains('how to reach them'));
+    expect(prompt, contains('by when it should be done'));
+    expect(prompt, contains('[DELEGATE_TO]'));
+    expect(prompt, contains('[DELEGATE_CONTACT]'));
+    expect(prompt, contains('Not chosen yet'));
+  });
+
+  test(
+    'the Reflect prompt never judges the hand-off or offers to follow up',
+    () {
+      final prompt = reflect();
+      expect(prompt, contains('Do not judge whether the other person is able'));
+      expect(prompt, contains('Never offer to message, remind or follow up'));
+      expect(prompt, isNot(contains('HANDOFF')));
+      expect(prompt, isNot(contains('Subtasks:')));
+    },
+  );
+
   test('the Organize prompt asks for a breakdown the user can adjust', () {
     final prompt = organizePrompt(title: 'x', description: 'y');
     expect(prompt, contains('2 to 6 subtasks'));

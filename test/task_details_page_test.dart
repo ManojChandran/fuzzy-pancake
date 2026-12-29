@@ -42,6 +42,61 @@ void main() {
     expect(find.text('1. Make a list\n2. Go shopping'), findsOneWidget);
   });
 
+  testWidgets('the card shows who it is delegated to and how to reach them', (
+    tester,
+  ) async {
+    await _openDetails(
+      tester,
+      '{"title":"Buy groceries","stage":"engage","quadrant":"delegate",'
+      '"delegateTo":"Priya","delegateContact":"priya@example.com"}',
+    );
+    expect(find.text('Delegated to'), findsOneWidget);
+    expect(find.text('Priya'), findsOneWidget);
+    expect(find.text('Contact'), findsOneWidget);
+    expect(find.text('priya@example.com'), findsOneWidget);
+    expect(find.text('Hand-off'), findsNothing);
+  });
+
+  testWidgets('a delegated task is badged Delegate and the strip ends there', (
+    tester,
+  ) async {
+    await _openDetails(
+      tester,
+      '{"title":"Buy groceries","stage":"delegate","delegateTo":"Priya"}',
+    );
+    // The stage badge and the last slot of the strip both say Delegate.
+    expect(find.text('Delegate'), findsNWidgets(2));
+    expect(find.text('Engage'), findsNothing);
+    expect(find.text('Handed to someone else'), findsOneWidget);
+  });
+
+  testWidgets('an own task is badged Engage and the strip has no Delegate', (
+    tester,
+  ) async {
+    await _openDetails(tester, _engaged);
+    expect(find.text('Engage'), findsNWidgets(2));
+    expect(find.text('Delegate'), findsNothing);
+  });
+
+  testWidgets('a Delegate task can be marked complete', (tester) async {
+    await _openDetails(
+      tester,
+      '{"title":"Buy groceries","stage":"delegate","delegateTo":"Priya"}',
+    );
+    await tester.tap(find.text('Mark complete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reopen'), findsOneWidget);
+  });
+
+  testWidgets('without a contact only the name is shown', (tester) async {
+    await _openDetails(
+      tester,
+      '{"title":"Buy groceries","stage":"engage","delegateTo":"Priya"}',
+    );
+    expect(find.text('Priya'), findsOneWidget);
+    expect(find.text('Contact'), findsNothing);
+  });
+
   testWidgets('the lifecycle strip is read-only: tapping a step does nothing', (
     tester,
   ) async {

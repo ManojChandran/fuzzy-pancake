@@ -93,6 +93,18 @@ void main() {
       expect(finished.isDone, isTrue);
     });
 
+    test('a Delegate task can be completed, like an Engage task', () {
+      final delegated = Task.fromJson({
+        'title': 'Handed over',
+        'stage': 'engage',
+        'delegateTo': 'Priya',
+      });
+      final board = TaskBoard([delegated]);
+      expect(board.blockerFor(delegated), isNull);
+      expect(board.toggleDone(delegated), isTrue);
+      expect(delegated.isDone, isTrue);
+    });
+
     test('a task that has not reached Engage cannot be completed', () {
       final board = TaskBoard([Task(title: 'Fresh')]);
       final task = board.today.single;

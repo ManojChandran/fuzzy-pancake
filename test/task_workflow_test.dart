@@ -78,6 +78,82 @@ void main() {
       );
     });
 
+    test('a task handed to someone ends in Delegate, not Engage', () {
+      for (final quadrant in EisenhowerQuadrant.values) {
+        final task = taskAt(GtdStage.organize);
+        task.markReflected(
+          ReflectOutcome(
+            quadrant: quadrant,
+            target: null,
+            targetHasTime: false,
+            delegateTo: 'Priya',
+          ),
+        );
+        expect(task.stage, GtdStage.delegate, reason: quadrant.label);
+        expect(task.isDone, isFalse);
+        expect(task.canComplete, isTrue);
+      }
+    });
+
+    test('Engage is only for the user\'s own tasks', () {
+      final task = taskAt(GtdStage.organize);
+      task.markReflected(reflected(EisenhowerQuadrant.doNow));
+      expect(task.stage, GtdStage.engage);
+      expect(task.delegateTo, isEmpty);
+    });
+
+    test('a Delegate task cannot be moved on by a later answer', () {
+      final task = taskAt(GtdStage.organize);
+      task.markReflected(
+        const ReflectOutcome(
+          quadrant: EisenhowerQuadrant.delegate,
+          target: null,
+          targetHasTime: false,
+          delegateTo: 'Priya',
+        ),
+      );
+      expect(task.markReflected(reflected(EisenhowerQuadrant.doNow)), isFalse);
+      expect(task.stage, GtdStage.delegate);
+      expect(task.delegateTo, 'Priya');
+    });
+
+    test(
+      'a handed-over task saved in Engage before this stage is Delegate',
+      () {
+        final task = Task.fromJson({
+          'title': 'Old',
+          'stage': 'engage',
+          'delegateTo': 'Priya',
+        });
+        expect(task.stage, GtdStage.delegate);
+        final own = Task.fromJson({'title': 'Mine', 'stage': 'engage'});
+        expect(own.stage, GtdStage.engage);
+      },
+    );
+
+    test('Reflect records who the task is handed to and how to reach them', () {
+      final task = taskAt(GtdStage.organize);
+      task.markReflected(
+        ReflectOutcome(
+          quadrant: EisenhowerQuadrant.delegate,
+          target: DateTime(2031, 6, 6),
+          targetHasTime: false,
+          delegateTo: 'Priya',
+          delegateContact: 'priya@example.com',
+        ),
+      );
+      expect(task.delegateTo, 'Priya');
+      final saved = Task.fromJson(task.toJson());
+      expect(saved.delegateTo, 'Priya');
+      expect(saved.delegateContact, 'priya@example.com');
+    });
+
+    test('older saved tasks load with no delegation', () {
+      final task = Task.fromJson({'title': 'Old', 'stage': 'engage'});
+      expect(task.delegateTo, isEmpty);
+      expect(task.delegateContact, isEmpty);
+    });
+
     for (final quadrant in EisenhowerQuadrant.values) {
       test('${quadrant.label} goes on to Engage and stays open', () {
         final task = taskAt(GtdStage.organize);

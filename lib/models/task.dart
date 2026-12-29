@@ -31,6 +31,8 @@ class Task {
           ..dependencies = _string(json['dependencies'])
           ..priority = _string(json['priority'])
           ..subtasks = _stringList(json['subtasks'])
+          ..delegateTo = _string(json['delegateTo'])
+          ..delegateContact = _string(json['delegateContact'])
           ..eisenhowerQuadrant = _quadrantFrom(json['quadrant'])
           ..targetAt = DateTime.tryParse(_string(json['targetAt']))
           ..stageChangedAt =
@@ -39,6 +41,10 @@ class Task {
               DateTime.now()
           ..targetHasTime = json['targetHasTime'] == true
           ..inToday = json['inToday'] != false;
+    // Handed-over tasks saved before the Delegate stage existed were in Engage.
+    if (task._stage == GtdStage.engage && task.delegateTo.isNotEmpty) {
+      task._stage = GtdStage.delegate;
+    }
     task.clarifyComments.addAll(_commentsFrom(json['clarifyComments']));
     task.organizeComments.addAll(_commentsFrom(json['organizeComments']));
     task.reflectComments.addAll(_commentsFrom(json['reflectComments']));
@@ -62,6 +68,12 @@ class Task {
   /// Set by the Reflect conversation.
   EisenhowerQuadrant? eisenhowerQuadrant;
 
+  /// Who will do the task instead of the user, if anyone. Set by Reflect.
+  String delegateTo = '';
+
+  /// How to reach that person. Only stored; the app never contacts them.
+  String delegateContact = '';
+
   /// When the user plans to do, or follow up on, the task.
   DateTime? targetAt;
   bool targetHasTime = false;
@@ -73,8 +85,10 @@ class Task {
   GtdStage get stage => _stage;
 
   /// A task can only be finished once it has been through Clarify, Organize
-  /// and Reflect and reached Engage.
-  bool get canComplete => _stage == GtdStage.engage;
+  /// and Reflect and reached an end stage: Engage (the user's own task) or
+  /// Delegate (handed to someone else, and marked done by the user).
+  bool get canComplete =>
+      _stage == GtdStage.engage || _stage == GtdStage.delegate;
 
   final DateTime createdAt;
 
@@ -115,14 +129,16 @@ class Task {
     return true;
   }
 
-  /// Organize → Engage, whatever the quadrant. Returns false and changes
-  /// nothing in any other stage.
+  /// Organize → Engage for the user's own task, or Delegate when someone else
+  /// will do it. Returns false and changes nothing in any other stage.
   bool markReflected(ReflectOutcome outcome) {
     if (_stage != GtdStage.organize) return false;
     eisenhowerQuadrant = outcome.quadrant;
     targetAt = outcome.target;
     targetHasTime = outcome.targetHasTime;
-    _stage = GtdStage.engage;
+    delegateTo = outcome.delegateTo;
+    delegateContact = outcome.delegateContact;
+    _stage = outcome.delegateTo.isEmpty ? GtdStage.engage : GtdStage.delegate;
     stageChangedAt = DateTime.now();
     return true;
   }
@@ -165,6 +181,8 @@ class Task {
     'dependencies': dependencies,
     'priority': priority,
     'subtasks': subtasks,
+    'delegateTo': delegateTo,
+    'delegateContact': delegateContact,
     'quadrant': eisenhowerQuadrant?.name,
     'targetAt': targetAt?.toIso8601String(),
     'targetHasTime': targetHasTime,

@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/models/ai_outcomes.dart';
 import 'package:hello_world/models/eisenhower_quadrant.dart';
 import 'package:hello_world/services/ai_protocol.dart';
 
 String reflectReply(String quadrant, {String? target, bool marker = true}) => [
   'Because of X.',
   '[QUADRANT]$quadrant[/QUADRANT]',
+  if (quadrant == 'Delegate') ...['[DELEGATE_TO]Priya[/DELEGATE_TO]'],
   if (target != null) '[TARGET]$target[/TARGET]',
   if (marker) AiMarker.reflected.text,
 ].join('\n');
@@ -107,6 +109,86 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('delegation', () {
+    final now = DateTime(2031, 6, 3, 10);
+
+    String reply(
+      String quadrant, {
+      String? to,
+      String? contact,
+      String? target = '2031-06-06',
+    }) => [
+      'Because of X.',
+      '[QUADRANT]$quadrant[/QUADRANT]',
+      if (to != null) '[DELEGATE_TO]$to[/DELEGATE_TO]',
+      if (contact != null) '[DELEGATE_CONTACT]$contact[/DELEGATE_CONTACT]',
+      if (target != null) '[TARGET]$target[/TARGET]',
+      AiMarker.reflected.text,
+    ].join('\n');
+
+    ReflectOutcome? read(String text) =>
+        AiProtocol.parseReflect(text, now: now);
+
+    test('records the person, how to reach them and the date', () {
+      final o = read(
+        reply('Delegate', to: 'Priya', contact: 'priya@example.com'),
+      )!;
+      expect(o.delegateTo, 'Priya');
+      expect(o.delegateContact, 'priya@example.com');
+      expect(o.target, DateTime(2031, 6, 6));
+    });
+
+    test('the contact is optional', () {
+      for (final contact in [null, 'None', ' ']) {
+        final o = read(reply('Delegate', to: 'Priya', contact: contact))!;
+        expect(o.delegateTo, 'Priya');
+        expect(o.delegateContact, isEmpty);
+      }
+    });
+
+    test('Do or Schedule can also be handed to someone', () {
+      final o = read(reply('Schedule', to: 'Assistant', target: '2031-06-10'))!;
+      expect(o.quadrant, EisenhowerQuadrant.schedule);
+      expect(o.delegateTo, 'Assistant');
+    });
+
+    test('a task the user keeps has no delegation', () {
+      for (final to in [null, 'None', 'none', '  ']) {
+        final o = read(reply('Do', to: to, contact: 'x@y.z'))!;
+        expect(o.delegateTo, isEmpty);
+        expect(o.delegateContact, isEmpty);
+      }
+    });
+
+    test('Delegate needs a person, even if not chosen yet', () {
+      expect(read(reply('Delegate')), isNull);
+      expect(read(reply('Delegate', to: 'None')), isNull);
+      expect(
+        read(reply('Delegate', to: 'Not chosen yet'))!.delegateTo,
+        'Not chosen yet',
+      );
+    });
+
+    test('naming a person needs nothing else: no readiness check', () {
+      expect(read(reply('Delegate', to: 'Priya')), isNotNull);
+    });
+
+    test('Eliminate ignores delegation', () {
+      final o = read(reply('Eliminate', to: 'Priya', target: null))!;
+      expect(o.delegateTo, isEmpty);
+    });
+
+    test('names and contacts are capped, and the tags are hidden', () {
+      final o = read(reply('Delegate', to: 'N' * 200, contact: 'c' * 300))!;
+      expect(o.delegateTo.length, AiProtocol.maxPersonLength);
+      expect(o.delegateContact.length, AiProtocol.maxContactLength);
+      final shown = AiProtocol.displayText(
+        reply('Delegate', to: 'Priya', contact: '555'),
+      );
+      expect(shown, 'Because of X.');
     });
   });
 

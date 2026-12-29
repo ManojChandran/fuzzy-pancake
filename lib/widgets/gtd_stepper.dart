@@ -38,7 +38,7 @@ class GtdStepper extends StatelessWidget {
         Row(
           spacing: AppSpacing.gutterXs,
           children: [
-            for (final step in GtdStage.values)
+            for (final step in _steps(stage))
               Expanded(
                 child: _Step(step: step, current: step == stage),
               ),
@@ -48,6 +48,16 @@ class GtdStepper extends StatelessWidget {
     );
   }
 }
+
+/// The five slots of the strip. The last one is Engage, or Delegate for a
+/// task that was handed to someone else.
+List<GtdStage> _steps(GtdStage current) => [
+  GtdStage.capture,
+  GtdStage.clarify,
+  GtdStage.organize,
+  GtdStage.reflect,
+  current == GtdStage.delegate ? GtdStage.delegate : GtdStage.engage,
+];
 
 class _Step extends StatelessWidget {
   const _Step({required this.step, required this.current});

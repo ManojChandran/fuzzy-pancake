@@ -60,6 +60,7 @@ class AiInsightsCard extends StatelessWidget {
           label: 'Target',
           value: task.targetLabel,
         ),
+      if (task.delegateTo.isNotEmpty) ..._delegation(task),
       if (quadrant != null) EisenhowerBadge(quadrant: quadrant),
     ];
     return Card(
@@ -86,6 +87,22 @@ class AiInsightsCard extends StatelessWidget {
     );
   }
 }
+
+/// Who the task is handed to, and how to reach them. Only recorded: the app
+/// never contacts them.
+List<Widget> _delegation(Task task) => [
+  _Field(
+    icon: Icons.person_outline,
+    label: 'Delegated to',
+    value: task.delegateTo,
+  ),
+  if (task.delegateContact.isNotEmpty)
+    _Field(
+      icon: Icons.contact_phone_outlined,
+      label: 'Contact',
+      value: task.delegateContact,
+    ),
+];
 
 class _Title extends StatelessWidget {
   const _Title();

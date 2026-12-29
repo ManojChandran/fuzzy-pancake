@@ -30,6 +30,8 @@ class ReflectOutcome {
     required this.quadrant,
     required this.target,
     required this.targetHasTime,
+    this.delegateTo = '',
+    this.delegateContact = '',
   });
 
   final EisenhowerQuadrant quadrant;
@@ -40,4 +42,12 @@ class ReflectOutcome {
 
   /// False when only a date was given.
   final bool targetHasTime;
+
+  /// Who will do the task instead of the user. Empty when the user keeps it.
+  /// "Not chosen yet" when the task is for someone, but nobody is picked.
+  final String delegateTo;
+
+  /// How to reach that person (phone, email or handle), as the user gave it.
+  /// Empty when not given. The app never uses it; the user does the follow-up.
+  final String delegateContact;
 }

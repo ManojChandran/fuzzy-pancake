@@ -13,6 +13,8 @@ class AiTag {
   static const subtasks = AiTag('SUBTASKS');
   static const quadrant = AiTag('QUADRANT');
   static const target = AiTag('TARGET');
+  static const delegateTo = AiTag('DELEGATE_TO');
+  static const delegateContact = AiTag('DELEGATE_CONTACT');
   static const all = [
     description,
     nextAction,
@@ -21,6 +23,8 @@ class AiTag {
     subtasks,
     quadrant,
     target,
+    delegateTo,
+    delegateContact,
   ];
 
   final String name;
@@ -101,6 +105,7 @@ abstract final class AiProtocol {
   /// answer keeps the conversation going:
   /// - it must end with the reflected marker and name a known quadrant
   /// - Do and Schedule also need a target that is not in the past
+  /// - Delegate needs a person (or "Not chosen yet")
   static ReflectOutcome? parseReflect(String reply, {DateTime? now}) {
     if (!_endsWith(reply, AiMarker.reflected)) return null;
     final quadrant = _quadrantFrom(_valueOf(reply, AiTag.quadrant));
@@ -115,10 +120,19 @@ abstract final class AiProtocol {
     final raw = _valueOf(reply, AiTag.target);
     final target = _futureDate(raw, now ?? DateTime.now());
     if (target == null && quadrant.needsTarget) return null;
+    final delegateTo = _personFrom(_valueOf(reply, AiTag.delegateTo));
+    final contact = delegateTo.isEmpty
+        ? ''
+        : _personFrom(_valueOf(reply, AiTag.delegateContact), maxContactLength);
+    if (quadrant == EisenhowerQuadrant.delegate && delegateTo.isEmpty) {
+      return null;
+    }
     return ReflectOutcome(
       quadrant: quadrant,
       target: target,
       targetHasTime: target != null && raw.contains(':'),
+      delegateTo: delegateTo,
+      delegateContact: contact,
     );
   }
 
@@ -163,6 +177,17 @@ abstract final class AiProtocol {
       token.replaceAll('[', '(').replaceAll(']', ')');
 
   static const priorities = ['High', 'Medium', 'Low'];
+
+  static const maxPersonLength = 60;
+  static const maxContactLength = 100;
+
+  /// A short text (a name or a contact), or empty for "None" and a missing
+  /// tag.
+  static String _personFrom(String raw, [int max = maxPersonLength]) {
+    final text = raw.trim();
+    if (text.isEmpty || text.toLowerCase() == 'none') return '';
+    return text.length > max ? text.substring(0, max).trimRight() : text;
+  }
 
   static String? _priorityFrom(String raw) {
     final wanted = raw.trim().toLowerCase();

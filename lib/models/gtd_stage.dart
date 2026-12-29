@@ -1,4 +1,7 @@
-/// The five Getting Things Done stages, in the order a task passes through.
+/// The Getting Things Done stages, in the order a task passes through.
+///
+/// After Reflect a task ends in one of two places: [engage] when the user
+/// does it, or [delegate] when someone else does.
 enum GtdStage {
   capture(
     label: 'Capture',
@@ -24,6 +27,11 @@ enum GtdStage {
     label: 'Engage',
     actionLabel: 'Engage',
     meaning: 'Actively being worked on',
+  ),
+  delegate(
+    label: 'Delegate',
+    actionLabel: 'Delegate',
+    meaning: 'Handed to someone else',
   );
 
   const GtdStage({

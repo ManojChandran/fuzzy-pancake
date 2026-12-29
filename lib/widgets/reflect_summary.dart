@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/eisenhower_quadrant.dart';
 import '../models/task.dart';
 import '../ui/stage_style.dart';
+import 'metadata_panel.dart';
 
 /// What Reflect decided: the quadrant, and the target date if there is one.
 class ReflectSummary extends StatelessWidget {
@@ -18,10 +19,25 @@ class ReflectSummary extends StatelessWidget {
       children: [
         _QuadrantBanner(quadrant: quadrant),
         if (task.targetAt != null) _TargetRow(label: task.targetLabel),
+        if (task.delegateTo.isNotEmpty) MetadataPanel(items: _delegation(task)),
       ],
     );
   }
 }
+
+List<MetaItem> _delegation(Task task) => [
+  MetaItem(
+    icon: Icons.person_outline,
+    label: 'Delegated to',
+    value: task.delegateTo,
+  ),
+  if (task.delegateContact.isNotEmpty)
+    MetaItem(
+      icon: Icons.contact_phone_outlined,
+      label: 'Contact',
+      value: task.delegateContact,
+    ),
+];
 
 class _QuadrantBanner extends StatelessWidget {
   const _QuadrantBanner({required this.quadrant});
