@@ -33,6 +33,15 @@ void main() {
     expect(find.text('Short trip'), findsOneWidget);
   });
 
+  testWidgets('the AI Insights card lists the subtasks', (tester) async {
+    await _openDetails(
+      tester,
+      '{"title":"Buy groceries","stage":"engage","subtasks":["Make a list","Go shopping"]}',
+    );
+    expect(find.text('Subtasks (2)'), findsOneWidget);
+    expect(find.text('1. Make a list\n2. Go shopping'), findsOneWidget);
+  });
+
   testWidgets('the lifecycle strip is read-only: tapping a step does nothing', (
     tester,
   ) async {

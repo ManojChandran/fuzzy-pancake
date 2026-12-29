@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/task.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../ui/text_format.dart';
 import 'eisenhower_badge.dart';
 
 /// Everything the AI has recorded about a task: description, next action,
@@ -28,6 +29,12 @@ class AiInsightsCard extends StatelessWidget {
           label: 'Next Action',
           value: task.nextAction,
           accent: scheme.tertiary,
+        ),
+      if (task.subtasks.isNotEmpty)
+        _Field(
+          icon: Icons.checklist,
+          label: 'Subtasks (${task.subtasks.length})',
+          value: numberedList(task.subtasks),
         ),
       if (task.dependencies.isNotEmpty || task.priority.isNotEmpty)
         _Pair(

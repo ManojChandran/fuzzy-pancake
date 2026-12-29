@@ -5,6 +5,7 @@ import '../models/gtd_stage.dart';
 import '../models/task.dart';
 import '../services/ai_coach.dart';
 import '../services/ai_protocol.dart';
+import '../ui/text_format.dart';
 import '../widgets/metadata_panel.dart';
 import '../widgets/reflect_summary.dart';
 import 'ai_chat_page.dart';
@@ -97,6 +98,12 @@ List<MetaItem> _organizeItems(Task task) => [
       icon: Icons.link_outlined,
       label: 'Dependencies',
       value: task.dependencies,
+    ),
+  if (task.subtasks.isNotEmpty)
+    MetaItem(
+      icon: Icons.checklist,
+      label: 'Subtasks',
+      value: numberedList(task.subtasks),
     ),
   if (task.priority.isNotEmpty)
     MetaItem(

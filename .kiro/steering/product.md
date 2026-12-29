@@ -16,6 +16,7 @@ A Flutter-based mobile todo application that lets users create, manage, and trac
 - Delete tasks individually (swipe or button)
 - Timestamp on every task showing when it was created
 - Progress bar showing completed vs total tasks
+- Organize also breaks the task into subtasks: the AI proposes 2 to 6 steps, the user adjusts them, and the agreed list is saved on the task and shown in Task Details
 - Stage reminders: a notification 30 minutes after a task enters Capture, Clarify or Organize, to push it to the next stage. Tapping it opens that AI step. It is cancelled when the stage changes or the task is finished or deleted
 
 ## GTD Lifecycle

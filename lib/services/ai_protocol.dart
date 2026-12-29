@@ -10,6 +10,7 @@ class AiTag {
   static const nextAction = AiTag('NEXT_ACTION');
   static const dependencies = AiTag('DEPENDENCIES');
   static const priority = AiTag('PRIORITY');
+  static const subtasks = AiTag('SUBTASKS');
   static const quadrant = AiTag('QUADRANT');
   static const target = AiTag('TARGET');
   static const all = [
@@ -17,6 +18,7 @@ class AiTag {
     nextAction,
     dependencies,
     priority,
+    subtasks,
     quadrant,
     target,
   ];
@@ -56,7 +58,7 @@ abstract final class AiProtocol {
 
   /// Null until the reply ends with the marker, names a next action and gives
   /// a priority of High, Medium or Low (any capitals). Missing dependencies
-  /// are recorded as "None".
+  /// are recorded as "None". Subtasks are optional.
   static OrganizeOutcome? parseOrganize(String reply) {
     if (!_endsWith(reply, AiMarker.organized)) return null;
     final nextAction = _valueOf(reply, AiTag.nextAction);
@@ -67,7 +69,32 @@ abstract final class AiProtocol {
       nextAction: nextAction,
       dependencies: dependencies.isEmpty ? 'None' : dependencies,
       priority: priority,
+      subtasks: _subtasksFrom(_valueOf(reply, AiTag.subtasks)),
     );
+  }
+
+  /// Most subtasks kept from one reply, and the longest one.
+  static const maxSubtasks = 8;
+  static const maxSubtaskLength = 120;
+
+  /// One subtask per line. Bullets and numbers the AI adds are dropped, as are
+  /// blank lines, repeats and a lone "None"; the rest is capped in number and
+  /// length.
+  static List<String> _subtasksFrom(String raw) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final line in raw.split('\n')) {
+      var text = line
+          .replaceFirst(RegExp(r'^\s*(?:[-*•]|\d+[.)])\s*'), '')
+          .trim();
+      if (text.length > maxSubtaskLength) {
+        text = text.substring(0, maxSubtaskLength).trimRight();
+      }
+      if (text.isEmpty || text.toLowerCase() == 'none') continue;
+      if (seen.add(text.toLowerCase())) result.add(text);
+      if (result.length == maxSubtasks) break;
+    }
+    return result;
   }
 
   /// Returns null until the reply is complete and valid, so an incomplete

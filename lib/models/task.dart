@@ -30,6 +30,7 @@ class Task {
           ..nextAction = _string(json['nextAction'])
           ..dependencies = _string(json['dependencies'])
           ..priority = _string(json['priority'])
+          ..subtasks = _stringList(json['subtasks'])
           ..eisenhowerQuadrant = _quadrantFrom(json['quadrant'])
           ..targetAt = DateTime.tryParse(_string(json['targetAt']))
           ..stageChangedAt =
@@ -54,6 +55,9 @@ class Task {
   String nextAction = '';
   String dependencies = '';
   String priority = '';
+
+  /// The steps the task breaks into, agreed in the Organize conversation.
+  List<String> subtasks = [];
 
   /// Set by the Reflect conversation.
   EisenhowerQuadrant? eisenhowerQuadrant;
@@ -105,6 +109,7 @@ class Task {
     nextAction = outcome.nextAction;
     dependencies = outcome.dependencies;
     priority = outcome.priority;
+    subtasks = List.of(outcome.subtasks);
     _stage = GtdStage.organize;
     stageChangedAt = DateTime.now();
     return true;
@@ -159,6 +164,7 @@ class Task {
     'nextAction': nextAction,
     'dependencies': dependencies,
     'priority': priority,
+    'subtasks': subtasks,
     'quadrant': eisenhowerQuadrant?.name,
     'targetAt': targetAt?.toIso8601String(),
     'targetHasTime': targetHasTime,
@@ -172,6 +178,9 @@ class Task {
 }
 
 String _string(Object? value) => value is String ? value : '';
+
+List<String> _stringList(Object? value) =>
+    value is List ? value.whereType<String>().toList() : [];
 
 /// Older versions finished Delegate and Eliminate tasks at Reflect. Those
 /// tasks now count as Engage, so they can be re-opened and finished again.

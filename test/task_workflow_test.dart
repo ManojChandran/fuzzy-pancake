@@ -49,6 +49,35 @@ void main() {
       expect(task.priority, 'High');
     });
 
+    test('Organize keeps the agreed subtasks, and they survive saving', () {
+      final task = taskAt(GtdStage.clarify);
+      task.markOrganized(
+        const OrganizeOutcome(
+          nextAction: 'Find the number',
+          dependencies: 'None',
+          priority: 'High',
+          subtasks: ['Find the number', 'Call them'],
+        ),
+      );
+      expect(task.subtasks, ['Find the number', 'Call them']);
+      expect(Task.fromJson(task.toJson()).subtasks, task.subtasks);
+    });
+
+    test('saved data without subtasks, or with junk, loads as none', () {
+      expect(Task.fromJson({'title': 'Old'}).subtasks, isEmpty);
+      expect(
+        Task.fromJson({
+          'title': 'Odd',
+          'subtasks': ['ok', 3, null],
+        }).subtasks,
+        ['ok'],
+      );
+      expect(
+        Task.fromJson({'title': 'Bad', 'subtasks': 'x'}).subtasks,
+        isEmpty,
+      );
+    });
+
     for (final quadrant in EisenhowerQuadrant.values) {
       test('${quadrant.label} goes on to Engage and stays open', () {
         final task = taskAt(GtdStage.organize);

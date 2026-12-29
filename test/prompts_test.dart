@@ -31,6 +31,7 @@ void main() {
         contains('[NEXT_ACTION]'),
         contains('[DEPENDENCIES]'),
         contains('[PRIORITY]'),
+        contains('[SUBTASKS]'),
       ),
     );
     expect(reflect(), allOf(contains('[QUADRANT]'), contains('[TARGET]')));
@@ -46,6 +47,13 @@ void main() {
       expect(prompt, isNot(contains('that you are an AI')));
       expect(prompt, contains("say you are the app's AI coach"));
     }
+  });
+
+  test('the Organize prompt asks for a breakdown the user can adjust', () {
+    final prompt = organizePrompt(title: 'x', description: 'y');
+    expect(prompt, contains('2 to 6 subtasks'));
+    expect(prompt, contains('keep, change or drop'));
+    expect(prompt, contains('skip the breakdown'));
   });
 
   test('the Organize prompt fixes the priority values and the empty case', () {

@@ -213,6 +213,55 @@ void main() {
     });
   });
 
+  group('subtasks', () {
+    String reply(String? subtasks) => [
+      '[NEXT_ACTION]Book a call[/NEXT_ACTION]',
+      '[PRIORITY]High[/PRIORITY]',
+      if (subtasks != null) '[SUBTASKS]\n$subtasks\n[/SUBTASKS]',
+      'All set.',
+      AiMarker.organized.text,
+    ].join('\n');
+
+    List<String> read(String? subtasks) =>
+        AiProtocol.parseOrganize(reply(subtasks))!.subtasks;
+
+    test('one subtask per line, bullets and numbers removed', () {
+      expect(read('- Find the number\n* Call them\n• Note the figures'), [
+        'Find the number',
+        'Call them',
+        'Note the figures',
+      ]);
+      expect(read('1. First\n2) Second'), ['First', 'Second']);
+    });
+
+    test('a missing, empty or "None" breakdown is an empty list', () {
+      expect(read(null), isEmpty);
+      expect(read(''), isEmpty);
+      expect(read('None'), isEmpty);
+    });
+
+    test('blank lines and repeats are dropped', () {
+      expect(read('- A\n\n- a\n- B'), ['A', 'B']);
+    });
+
+    test('the list and each item are capped', () {
+      final many = [for (var i = 1; i <= 12; i++) '- Step $i'].join('\n');
+      expect(read(many), hasLength(AiProtocol.maxSubtasks));
+      final long = 'x' * 300;
+      expect(read('- $long').single.length, AiProtocol.maxSubtaskLength);
+    });
+
+    test('a breakdown is optional: the stage still finishes without one', () {
+      expect(AiProtocol.parseOrganize(reply(null)), isNotNull);
+    });
+
+    test('the tag is hidden from the user', () {
+      final text = AiProtocol.displayText(reply('- A\n- B'));
+      expect(text, isNot(contains('SUBTASKS')));
+      expect(text, isNot(contains('- A')));
+    });
+  });
+
   group('displayText', () {
     test('removes every tag and marker and trims', () {
       final text = AiProtocol.displayText(

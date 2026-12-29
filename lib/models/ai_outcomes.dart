@@ -13,11 +13,15 @@ class OrganizeOutcome {
     required this.nextAction,
     required this.dependencies,
     required this.priority,
+    this.subtasks = const [],
   });
 
   final String nextAction;
   final String dependencies;
   final String priority;
+
+  /// The steps the AI and the user agreed on. Empty for a single-step task.
+  final List<String> subtasks;
 }
 
 /// What the Reflect conversation produced.
