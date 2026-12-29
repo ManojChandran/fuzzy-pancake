@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// "Today" and "Scheduled" as a pill-shaped segmented control. It drives the
+/// "Today" and "Upcoming" as a pill-shaped segmented control. It drives the
 /// nearest [DefaultTabController].
 class SegmentedTabs extends StatelessWidget {
   const SegmentedTabs({super.key});
@@ -35,7 +35,7 @@ class SegmentedTabs extends StatelessWidget {
         splashBorderRadius: BorderRadius.circular(AppRadius.full),
         tabs: const [
           Tab(height: _tabHeight, text: 'Today'),
-          Tab(height: _tabHeight, text: 'Scheduled'),
+          Tab(height: _tabHeight, text: 'Upcoming'),
         ],
       ),
     );

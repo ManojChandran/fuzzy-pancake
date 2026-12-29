@@ -63,17 +63,15 @@ Finder checkboxOf(String title) => find.descendant(
 );
 
 void main() {
-  testWidgets('has Today and Scheduled tabs, starting on Today', (
-    tester,
-  ) async {
+  testWidgets('has Today and Upcoming tabs, starting on Today', (tester) async {
     await pumpTodo(tester, savedTasks(open: 1, scheduled: 1));
 
     expect(find.widgetWithText(Tab, 'Today'), findsOneWidget);
-    expect(find.widgetWithText(Tab, 'Scheduled'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'Upcoming'), findsOneWidget);
     expect(find.text('Open 1'), findsOneWidget);
     expect(find.text('Later 1'), findsNothing);
 
-    await openTab(tester, 'Scheduled');
+    await openTab(tester, 'Upcoming');
     expect(find.text('Later 1'), findsOneWidget);
     expect(find.text('Open 1'), findsNothing);
   });
@@ -84,7 +82,7 @@ void main() {
     await addTask(tester, 'Fresh task');
 
     expect(find.text('Fresh task'), findsOneWidget);
-    await openTab(tester, 'Scheduled');
+    await openTab(tester, 'Upcoming');
     expect(find.text('Fresh task'), findsNothing);
   });
 
@@ -95,9 +93,9 @@ void main() {
 
     await addTask(tester, 'Overflow task');
 
-    expect(find.text('Today is full — added to Scheduled.'), findsOneWidget);
+    expect(find.text('Today is full — added to Upcoming.'), findsOneWidget);
     expect(find.text('Overflow task'), findsNothing); // not in Today
-    await openTab(tester, 'Scheduled');
+    await openTab(tester, 'Upcoming');
     expect(find.text('Overflow task'), findsOneWidget);
   });
 
@@ -111,7 +109,7 @@ void main() {
 
   testWidgets('Move to Today is disabled while Today is full', (tester) async {
     await pumpTodo(tester, savedTasks(open: maxTodayTasks, scheduled: 1));
-    await openTab(tester, 'Scheduled');
+    await openTab(tester, 'Upcoming');
 
     expect(moveButtons(tester).single.onPressed, isNull);
     expect(
@@ -129,7 +127,7 @@ void main() {
     await tester.tap(checkboxOf('Open 1'));
     await tester.pumpAndSettle();
 
-    await openTab(tester, 'Scheduled');
+    await openTab(tester, 'Upcoming');
     expect(moveButtons(tester), hasLength(2));
     expect(moveButtons(tester).every((b) => b.onPressed != null), isTrue);
 
@@ -187,7 +185,7 @@ void main() {
 
   testWidgets('the move is saved', (tester) async {
     await pumpTodo(tester, savedTasks(open: 2, scheduled: 1));
-    await openTab(tester, 'Scheduled');
+    await openTab(tester, 'Upcoming');
 
     await tester.tap(find.text('Move to Today'));
     await tester.pumpAndSettle();

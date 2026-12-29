@@ -32,6 +32,10 @@ class Task {
           ..priority = _string(json['priority'])
           ..eisenhowerQuadrant = _quadrantFrom(json['quadrant'])
           ..targetAt = DateTime.tryParse(_string(json['targetAt']))
+          ..stageChangedAt =
+              DateTime.tryParse(_string(json['stageChangedAt'])) ??
+              DateTime.tryParse(_string(json['createdAt'])) ??
+              DateTime.now()
           ..targetHasTime = json['targetHasTime'] == true
           ..inToday = json['inToday'] != false;
     task.clarifyComments.addAll(_commentsFrom(json['clarifyComments']));
@@ -69,6 +73,19 @@ class Task {
   bool get canComplete => _stage == GtdStage.engage;
 
   final DateTime createdAt;
+
+  /// When the task entered its current stage. Starts as [createdAt].
+  late DateTime stageChangedAt = createdAt;
+
+  /// How long a task may sit in one stage before the app nudges the user.
+  static const nudgeAfter = Duration(minutes: 30);
+
+  /// True while the AI can still move the task forward, so a nudge makes
+  /// sense. Engage and finished tasks have no next stage to push to.
+  bool get awaitsNextStep => !isDone && stage.isAiActionable;
+
+  /// When the nudge for the current stage is due.
+  DateTime get nudgeAt => stageChangedAt.add(nudgeAfter);
   final List<TaskComment> clarifyComments = [];
   final List<TaskComment> organizeComments = [];
   final List<TaskComment> reflectComments = [];
@@ -78,6 +95,7 @@ class Task {
     if (_stage != GtdStage.capture) return false;
     description = outcome.description;
     _stage = GtdStage.clarify;
+    stageChangedAt = DateTime.now();
     return true;
   }
 
@@ -88,6 +106,7 @@ class Task {
     dependencies = outcome.dependencies;
     priority = outcome.priority;
     _stage = GtdStage.organize;
+    stageChangedAt = DateTime.now();
     return true;
   }
 
@@ -99,6 +118,7 @@ class Task {
     targetAt = outcome.target;
     targetHasTime = outcome.targetHasTime;
     _stage = GtdStage.engage;
+    stageChangedAt = DateTime.now();
     return true;
   }
 
@@ -143,6 +163,7 @@ class Task {
     'targetAt': targetAt?.toIso8601String(),
     'targetHasTime': targetHasTime,
     'inToday': inToday,
+    'stageChangedAt': stageChangedAt.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
     'clarifyComments': _commentsToJson(clarifyComments),
     'organizeComments': _commentsToJson(organizeComments),

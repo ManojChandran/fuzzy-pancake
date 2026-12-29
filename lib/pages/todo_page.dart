@@ -7,6 +7,7 @@ import '../models/gtd_stage.dart';
 import '../models/task.dart';
 import '../models/task_board.dart';
 import '../services/ai_coach.dart';
+import '../services/stage_reminders.dart';
 import '../services/task_store.dart';
 import '../services/theme_controller.dart';
 import '../theme/app_spacing.dart';
@@ -33,6 +34,7 @@ class TodoPage extends StatefulWidget {
     this.store = const TaskStore(),
     this.coach,
     this.themeController,
+    this.reminders,
   });
 
   final TaskStore store;
@@ -42,6 +44,9 @@ class TodoPage extends StatefulWidget {
 
   /// The chosen theme. Defaults to a private one, which only matters in tests.
   final ThemeController? themeController;
+
+  /// Stage reminder notifications. Defaults to none, which keeps tests quiet.
+  final StageReminders? reminders;
 
   @override
   State<TodoPage> createState() => _TodoPageState();
@@ -53,18 +58,23 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   late final AiCoach _coach = widget.coach ?? AiCoach.gemini();
   late final ThemeController _theme =
       widget.themeController ?? ThemeController();
+  late final StageReminders _reminders =
+      widget.reminders ?? StageReminders(const SilentReminderBackend());
+  StreamSubscription<String>? _reminderTaps;
   bool _loaded = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _reminderTaps = _reminders.taps.listen(_openFromReminder);
     _load();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _reminderTaps?.cancel();
     _addController.dispose();
     super.dispose();
   }
@@ -87,6 +97,9 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
       _board.replaceAll(saved);
       _loaded = true;
     });
+    unawaited(_reminders.sync(_board.all));
+    final launchedBy = await _reminders.launchPayload();
+    if (launchedBy != null && mounted) _openFromReminder(launchedBy);
   }
 
   void _save() {
@@ -97,6 +110,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
   void _tasksChanged() {
     setState(() {});
     _save();
+    unawaited(_reminders.sync(_board.all));
   }
 
   void _notify(String message) {
@@ -111,7 +125,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     final task = _board.add(title);
     _addController.clear();
     _tasksChanged();
-    if (!task.inToday) _notify('Today is full — added to Scheduled.');
+    if (!task.inToday) _notify('Today is full — added to Upcoming.');
   }
 
   void _toggleDone(Task task) {
@@ -198,6 +212,20 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
     if (mounted) _tasksChanged();
   }
 
+  /// A stage reminder was tapped: go to the AI step the task is waiting for,
+  /// or to its details if it has none.
+  void _openFromReminder(String payload) {
+    if (!mounted) return;
+    final task = _reminders.taskFor(payload, _board.all);
+    if (task == null) return;
+    final conversation = _nextConversation(task);
+    if (conversation == null) {
+      _openDetails(task);
+    } else {
+      _openConversation(conversation);
+    }
+  }
+
   void _openDetails(Task task) {
     Navigator.push(
       context,
@@ -242,7 +270,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
                 controller: _addController,
                 hintText: _board.hasTodaySlot
                     ? 'Capture a new task…'
-                    : 'Today is full · adds to Scheduled',
+                    : 'Today is full · adds to Upcoming',
                 onSubmit: _addTask,
               ),
             ],
@@ -265,6 +293,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
       children: [
         Builder(
           builder: (context) => TodayHeader(
+            greeting: greetingFor(DateTime.now()),
             dateLabel: todayDateLabel(),
             progress: _board.todayProgress,
             onMenu: () => Scaffold.of(context).openDrawer(),
@@ -282,7 +311,7 @@ class _TodoPageState extends State<TodoPage> with WidgetsBindingObserver {
 
   Widget _scheduledTab() => _taskList(
     _board.scheduled,
-    emptyText: 'Nothing scheduled.\nTasks added while Today is full wait here.',
+    emptyText: 'Nothing upcoming.\nTasks added while Today is full wait here.',
     header: SlotBanner(freeSlots: _board.freeTodaySlots),
   );
 

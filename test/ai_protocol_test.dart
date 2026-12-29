@@ -126,8 +126,12 @@ void main() {
     });
 
     test('a marker on the last line finishes it, trailing space or not', () {
-      expect(AiProtocol.parseClarify('Done.\n[CLARIFIED]'), isNotNull);
-      expect(AiProtocol.parseClarify('Done.\n  [CLARIFIED]  \n\n'), isNotNull);
+      const desc = '[DESC]Call them.[/DESC]\n';
+      expect(AiProtocol.parseClarify('${desc}Done.\n[CLARIFIED]'), isNotNull);
+      expect(
+        AiProtocol.parseClarify('${desc}Done.\n  [CLARIFIED]  \n\n'),
+        isNotNull,
+      );
     });
 
     test('a marker for a different stage does not finish this one', () {
@@ -144,8 +148,12 @@ void main() {
       expect(o.description, 'Call the accountant.');
     });
 
-    test('Clarify still finishes when the description is missing', () {
-      expect(AiProtocol.parseClarify('Great!\n[CLARIFIED]')!.description, '');
+    test('Clarify does not finish without a description', () {
+      expect(AiProtocol.parseClarify('Great!\n[CLARIFIED]'), isNull);
+      expect(
+        AiProtocol.parseClarify('[DESC]  [/DESC]\nGreat!\n[CLARIFIED]'),
+        isNull,
+      );
     });
 
     test('Organize reads next action, dependencies and priority', () {
@@ -158,6 +166,50 @@ void main() {
       expect(o.nextAction, 'Book a call');
       expect(o.dependencies, 'Invoice list');
       expect(o.priority, 'High');
+    });
+  });
+
+  group('parseOrganize validation', () {
+    String reply({
+      String? next = 'Book a call',
+      String? deps = 'None',
+      String? priority = 'High',
+    }) => [
+      if (next != null) '[NEXT_ACTION]$next[/NEXT_ACTION]',
+      if (deps != null) '[DEPENDENCIES]$deps[/DEPENDENCIES]',
+      if (priority != null) '[PRIORITY]$priority[/PRIORITY]',
+      'All set.',
+      AiMarker.organized.text,
+    ].join('\n');
+
+    test('a missing next action or priority is not complete', () {
+      expect(AiProtocol.parseOrganize(reply(next: null)), isNull);
+      expect(AiProtocol.parseOrganize(reply(next: ' ')), isNull);
+      expect(AiProtocol.parseOrganize(reply(priority: null)), isNull);
+    });
+
+    test('only High, Medium or Low count as a priority', () {
+      expect(AiProtocol.parseOrganize(reply(priority: 'Urgent')), isNull);
+      expect(AiProtocol.parseOrganize(reply(priority: 'P1')), isNull);
+      for (final priority in AiProtocol.priorities) {
+        expect(
+          AiProtocol.parseOrganize(reply(priority: priority))!.priority,
+          priority,
+        );
+      }
+    });
+
+    test('priority is read in any capitals and stored in a standard form', () {
+      expect(
+        AiProtocol.parseOrganize(reply(priority: ' high '))!.priority,
+        'High',
+      );
+      expect(AiProtocol.parseOrganize(reply(priority: 'LOW'))!.priority, 'Low');
+    });
+
+    test('missing dependencies are recorded as None', () {
+      expect(AiProtocol.parseOrganize(reply(deps: null))!.dependencies, 'None');
+      expect(AiProtocol.parseOrganize(reply(deps: ''))!.dependencies, 'None');
     });
   });
 

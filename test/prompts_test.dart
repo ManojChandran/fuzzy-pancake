@@ -36,6 +36,24 @@ void main() {
     expect(reflect(), allOf(contains('[QUADRANT]'), contains('[TARGET]')));
   });
 
+  test('no prompt tells the AI to deny being an AI', () {
+    final prompts = [
+      clarifyPrompt(title: 'x'),
+      organizePrompt(title: 'x', description: 'y'),
+      reflect(),
+    ];
+    for (final prompt in prompts) {
+      expect(prompt, isNot(contains('that you are an AI')));
+      expect(prompt, contains("say you are the app's AI coach"));
+    }
+  });
+
+  test('the Organize prompt fixes the priority values and the empty case', () {
+    final prompt = organizePrompt(title: 'x', description: 'y');
+    expect(prompt, contains('exactly one of High, Medium or Low'));
+    expect(prompt, contains('write None'));
+  });
+
   test('task details are filled in and no placeholder is left over', () {
     final prompts = [
       clarifyPrompt(title: 'Plan offsite'),

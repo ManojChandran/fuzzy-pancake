@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_world/app.dart';
 import 'package:hello_world/models/theme_choice.dart';
+import 'package:hello_world/services/stage_reminders.dart';
 import 'package:hello_world/services/theme_controller.dart';
 import 'package:hello_world/theme/app_colors.dart';
 import 'package:hello_world/theme/app_theme.dart';
@@ -43,7 +44,9 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(
+      MyApp(reminders: StageReminders(const SilentReminderBackend())),
+    );
     await tester.pumpAndSettle();
     await _openSettings(tester);
     expect(find.text('Appearance'), findsOneWidget);
@@ -61,7 +64,9 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'theme_v1': 'dark'});
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(
+      MyApp(reminders: StageReminders(const SilentReminderBackend())),
+    );
     await tester.pumpAndSettle();
     expect(_brightness(tester), Brightness.dark);
   });

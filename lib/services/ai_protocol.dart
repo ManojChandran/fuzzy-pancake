@@ -45,17 +45,28 @@ class AiMarker {
 /// A stage only counts as finished when its marker is the last line of the
 /// reply. A marker that is merely mentioned in a sentence does not count.
 abstract final class AiProtocol {
+  /// Null until the reply ends with the marker and has a description, so a
+  /// stage is never finished with nothing recorded.
   static ClarifyOutcome? parseClarify(String reply) {
     if (!_endsWith(reply, AiMarker.clarified)) return null;
-    return ClarifyOutcome(description: _valueOf(reply, AiTag.description));
+    final description = _valueOf(reply, AiTag.description);
+    if (description.isEmpty) return null;
+    return ClarifyOutcome(description: description);
   }
 
+  /// Null until the reply ends with the marker, names a next action and gives
+  /// a priority of High, Medium or Low (any capitals). Missing dependencies
+  /// are recorded as "None".
   static OrganizeOutcome? parseOrganize(String reply) {
     if (!_endsWith(reply, AiMarker.organized)) return null;
+    final nextAction = _valueOf(reply, AiTag.nextAction);
+    final priority = _priorityFrom(_valueOf(reply, AiTag.priority));
+    if (nextAction.isEmpty || priority == null) return null;
+    final dependencies = _valueOf(reply, AiTag.dependencies);
     return OrganizeOutcome(
-      nextAction: _valueOf(reply, AiTag.nextAction),
-      dependencies: _valueOf(reply, AiTag.dependencies),
-      priority: _valueOf(reply, AiTag.priority),
+      nextAction: nextAction,
+      dependencies: dependencies.isEmpty ? 'None' : dependencies,
+      priority: priority,
     );
   }
 
@@ -123,6 +134,16 @@ abstract final class AiProtocol {
 
   static String _withParentheses(String token) =>
       token.replaceAll('[', '(').replaceAll(']', ')');
+
+  static const priorities = ['High', 'Medium', 'Low'];
+
+  static String? _priorityFrom(String raw) {
+    final wanted = raw.trim().toLowerCase();
+    for (final priority in priorities) {
+      if (priority.toLowerCase() == wanted) return priority;
+    }
+    return null;
+  }
 
   static EisenhowerQuadrant? _quadrantFrom(String name) {
     final wanted = name.toLowerCase();

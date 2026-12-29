@@ -10,12 +10,13 @@ A Flutter-based mobile todo application that lets users create, manage, and trac
 
 ## Core Features
 
-- Two tabs: **Today** (up to 10 open tasks) and **Scheduled** (everything else)
+- Two tabs: **Today** (up to 10 open tasks) and **Upcoming** (everything else)
 - Mark tasks as complete or incomplete
 - Edit existing task titles
 - Delete tasks individually (swipe or button)
 - Timestamp on every task showing when it was created
 - Progress bar showing completed vs total tasks
+- Stage reminders: a notification 30 minutes after a task enters Capture, Clarify or Organize, to push it to the next stage. Tapping it opens that AI step. It is cancelled when the stage changes or the task is finished or deleted
 
 ## GTD Lifecycle
 

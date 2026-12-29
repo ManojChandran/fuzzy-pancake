@@ -5,16 +5,26 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import 'completion_ring.dart';
 
-/// Top of the main screen: menu button, "Today" with the date, and the
+/// "Good morning" from 5:00, "Good afternoon" from 12:00, "Good evening" from
+/// 17:00 until 5:00 the next morning.
+String greetingFor(DateTime now) {
+  if (now.hour >= 5 && now.hour < 12) return 'Good morning';
+  if (now.hour >= 12 && now.hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/// Top of the main screen: menu button, a greeting with the date, and the
 /// completion ring.
 class TodayHeader extends StatelessWidget {
   const TodayHeader({
     super.key,
+    required this.greeting,
     required this.dateLabel,
     required this.progress,
     required this.onMenu,
   });
 
+  final String greeting;
   final String dateLabel;
   final TodayProgress progress;
   final VoidCallback onMenu;
@@ -24,12 +34,16 @@ class TodayHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            _MenuButton(onPressed: onMenu),
-            const SizedBox(width: AppSpacing.gutterMd),
-            _Title(dateLabel: dateLabel),
-          ],
+        Expanded(
+          child: Row(
+            children: [
+              _MenuButton(onPressed: onMenu),
+              const SizedBox(width: AppSpacing.gutterMd),
+              Expanded(
+                child: _Title(greeting: greeting, dateLabel: dateLabel),
+              ),
+            ],
+          ),
         ),
         CompletionRing(progress: progress),
       ],
@@ -56,8 +70,9 @@ class _MenuButton extends StatelessWidget {
 }
 
 class _Title extends StatelessWidget {
-  const _Title({required this.dateLabel});
+  const _Title({required this.greeting, required this.dateLabel});
 
+  final String greeting;
   final String dateLabel;
 
   @override
@@ -68,7 +83,9 @@ class _Title extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Today',
+          greeting,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: text.headlineLarge?.copyWith(color: scheme.onSurface),
         ),
         Text(

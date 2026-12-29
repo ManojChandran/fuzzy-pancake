@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'models/theme_choice.dart';
 import 'pages/todo_page.dart';
 import 'services/ai_coach.dart';
+import 'services/local_reminder_backend.dart';
+import 'services/stage_reminders.dart';
 import 'services/task_store.dart';
 import 'services/theme_controller.dart';
 import 'theme/app_theme.dart';
@@ -13,6 +15,7 @@ class MyApp extends StatefulWidget {
     this.store = const TaskStore(),
     this.coach,
     this.themeController,
+    this.reminders,
   });
 
   final TaskStore store;
@@ -23,6 +26,9 @@ class MyApp extends StatefulWidget {
   /// The chosen theme. Defaults to one saved in shared_preferences.
   final ThemeController? themeController;
 
+  /// Stage reminder notifications. Defaults to the device's notifications.
+  final StageReminders? reminders;
+
   @override
   State<MyApp> createState() => _MyAppState();
 }
@@ -30,6 +36,8 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final ThemeController _theme =
       widget.themeController ?? ThemeController();
+  late final StageReminders _reminders =
+      widget.reminders ?? StageReminders(LocalReminderBackend());
 
   @override
   void initState() {
@@ -60,6 +68,7 @@ class _MyAppState extends State<MyApp> {
           store: widget.store,
           coach: widget.coach,
           themeController: _theme,
+          reminders: _reminders,
         ),
       ),
     );
